@@ -604,7 +604,10 @@ def get_current_run_status():
             with open('/Users/gremus/cthulhu-wars-mcts-prototype/brain-dashboard/canonical_games.json', 'r') as f:
                 store = json.load(f)
             normalized_run = run_tag.split('_')[0] if '_' in run_tag else run_tag
-            current_run_games = [g for g in store.get("games", []) if g.get("run") == normalized_run and g.get("type") == "arena"]
+            current_run_games = [g for g in store.get("games", [])
+                                 if g.get("run") == normalized_run
+                                 and g.get("type") == "arena"
+                                 and g.get("iteration", g.get("iter", -1)) == current_iter]
 
             if current_run_games:
                 # Canonical store has trace files - use them
@@ -614,6 +617,8 @@ def get_current_run_status():
                 wins = sum(1 for g in completed_games if g.get("won", False))
                 win_rate = wins / len(completed_games) if completed_games else 0
                 avg_doom = sum(g.get("doom", 0) for g in completed_games) / len(completed_games) if completed_games else 0
+                avg_spellbooks = sum(g.get("spellbooks", 0) for g in completed_games) / len(completed_games) if completed_games else 0
+                avg_aps = sum(g.get("game_length", 0) for g in completed_games) / len(completed_games) if completed_games else 0
                 best_score = max((g.get("score", 0) for g in completed_games), default=0)
             # Note: wins, total, avg_doom already calculated correctly at lines 196-221
             # Just ensure best_score is set
@@ -648,6 +653,8 @@ def get_current_run_status():
             "arena_total": total,
             "arena_win_rate": win_rate,
             "avg_doom": avg_doom,
+            "avg_spellbooks": avg_spellbooks if 'avg_spellbooks' in locals() else 0,
+            "avg_aps": avg_aps if 'avg_aps' in locals() else 0,
             "best_score": best_score,
             "best_run_iter": best_run_iter,
             "log_file": str(latest_log),
@@ -1613,14 +1620,19 @@ def get_performance_history():
 
         key = (run, iter_num, game_type)
         if key not in iter_stats:
-            iter_stats[key] = {"dooms": [], "scores": [], "spellbooks": [], "wins": 0, "total": 0}
+            iter_stats[key] = {"dooms": [], "scores": [], "spellbooks": [], "action_phases": [], "wins": 0, "total": 0, "max_timestamp": 0}
 
         iter_stats[key]["dooms"].append(doom)
         iter_stats[key]["scores"].append(score)
         iter_stats[key]["spellbooks"].append(game.get("spellbooks", 0))
+        iter_stats[key]["action_phases"].append(game.get("game_length", 0))
         iter_stats[key]["total"] += 1
         if is_win:
             iter_stats[key]["wins"] += 1
+        # Track most recent game timestamp
+        game_timestamp = game.get("timestamp", 0)
+        if game_timestamp > iter_stats[key]["max_timestamp"]:
+            iter_stats[key]["max_timestamp"] = game_timestamp
 
     # ALSO parse live PolicyRun logs for in-progress runs (with caching)
     global _live_log_cache, _live_log_cache_timestamp
@@ -1718,6 +1730,8 @@ def get_performance_history():
         if stats["total"] > 0:
             avg_doom = sum(stats["dooms"]) / len(stats["dooms"])
             avg_score = sum(stats["scores"]) / len(stats["scores"])
+            avg_spellbooks = sum(stats["spellbooks"]) / len(stats["spellbooks"]) if stats["spellbooks"] else 0
+            avg_aps = sum(stats["action_phases"]) / len(stats["action_phases"]) if stats["action_phases"] else 0
 
             # Determine PLANNED total for arena games (not completed count)
             if game_type == "Arena":
@@ -1734,14 +1748,42 @@ def get_performance_history():
                 # Self-play: use actual count
                 planned_total = stats["total"]
 
+            win_rate = (stats["wins"] / stats["total"]) * 100 if stats["total"] > 0 else 0
+            best_score_iter = max(stats["scores"]) if stats["scores"] else 0
+
+            # Get faction breakdown for clickable rows
+            faction_breakdown = get_faction_breakdown(run, iter_num)
+            factions_dict = {}
+            for f in faction_breakdown:
+                factions_dict[f["faction"]] = {
+                    "games": f["games"],
+                    "wins": f["wins"],
+                    "avg_doom": f["avg_doom"],
+                    "avg_sbs": f.get("avg_sbs", 0),
+                    "avg_score": f.get("avg_score", 0),
+                    "win_rate": f["wins"] / f["games"] if f["games"] > 0 else 0
+                }
+
+            # Format timestamp from max_timestamp
+            timestamp_str = ""
+            if "max_timestamp" in stats and stats["max_timestamp"] > 0:
+                from datetime import datetime
+                timestamp_str = datetime.fromtimestamp(stats["max_timestamp"]).strftime('%Y-%m-%d %H:%M')
+
             history.append({
                 "run": run,
                 "iter": iter_num,
                 "avg_doom": round(avg_doom, 1),
                 "avg_score": round(avg_score, 3),
+                "avg_spellbooks": round(avg_spellbooks, 1),
+                "avg_length": round(avg_aps, 1),
                 "type": game_type,
                 "wins": stats["wins"],
-                "total": planned_total
+                "total": planned_total,
+                "win_rate": round(win_rate, 1),
+                "best_score": round(best_score_iter, 3),
+                "timestamp": timestamp_str,
+                "factions": factions_dict
             })
 
     # Sort by run number (descending) then iter (descending)
@@ -1768,7 +1810,7 @@ def get_faction_breakdown(run, iteration):
     # Filter games for this run/iteration, EXCLUDE killed games
     games = [g for g in all_games
              if g.get('run') == run
-             and g.get('iteration') == iteration
+             and g.get('iteration', g.get('iter', -1)) == iteration
              and g.get('result') != 'killed']
 
     # Group by faction
@@ -1783,9 +1825,10 @@ def get_faction_breakdown(run, iteration):
 
         if faction:
             if faction not in factions:
-                factions[faction] = {'dooms': [], 'scores': [], 'wins': 0, 'total': 0}
+                factions[faction] = {'dooms': [], 'scores': [], 'spellbooks': [], 'wins': 0, 'total': 0}
             factions[faction]['dooms'].append(g.get('doom', 0))
             factions[faction]['scores'].append(g.get('score', 0.0))
+            factions[faction]['spellbooks'].append(g.get('spellbooks', 0))
             factions[faction]['total'] += 1
             if g.get('won'):
                 factions[faction]['wins'] += 1
@@ -1797,13 +1840,15 @@ def get_faction_breakdown(run, iteration):
         if data['total'] > 0:
             avg_doom = sum(data['dooms']) / len(data['dooms'])
             avg_score = sum(data['scores']) / len(data['scores'])
+            avg_sbs = sum(data['spellbooks']) / len(data['spellbooks'])
             result.append({
                 'faction': faction,
                 'games': data['total'],
                 'planned': 400,  # Arena mode = 400 games per faction
                 'wins': data['wins'],
                 'avg_doom': round(avg_doom, 1),
-                'avg_score': round(avg_score, 3)
+                'avg_score': round(avg_score, 3),
+                'avg_sbs': round(avg_sbs, 1)
             })
 
     return result
@@ -2080,10 +2125,49 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             selected_count = len([g for g in filtered if g.get("used_for_training")])
             total_played = len(filtered)
 
+            # Aggregate by run, result, spellbooks, and doom
+            by_run = {}
+            by_result = {}
+            sb_distribution = [0] * 7  # 0-6 spellbooks
+            doom_bins = {"0-10": 0, "11-20": 0, "21-30": 0, "31-40": 0, "41-50": 0, "51-60": 0}
+
+            for g in all_games:
+                # By run
+                run = g.get("run", "unknown")
+                by_run[run] = by_run.get(run, 0) + 1
+
+                # By result
+                result = g.get("result", "unknown")
+                by_result[result] = by_result.get(result, 0) + 1
+
+                # Spellbook distribution
+                sbs = min(6, max(0, g.get("spellbooks", 0)))
+                sb_distribution[sbs] += 1
+
+                # Doom distribution
+                doom = g.get("doom", 0)
+                if doom <= 10:
+                    doom_bins["0-10"] += 1
+                elif doom <= 20:
+                    doom_bins["11-20"] += 1
+                elif doom <= 30:
+                    doom_bins["21-30"] += 1
+                elif doom <= 40:
+                    doom_bins["31-40"] += 1
+                elif doom <= 50:
+                    doom_bins["41-50"] += 1
+                else:
+                    doom_bins["51-60"] += 1
+
             self.send_json({
                 "games": filtered,
                 "selected_count": selected_count,
-                "total_played": total_played
+                "total_played": total_played,
+                "total_games": len(all_games),
+                "by_run": by_run,
+                "by_result": by_result,
+                "sb_distribution": sb_distribution,
+                "doom_distribution": doom_bins
             })
         elif path == "/api/iters":
             # Get list of iterations with traces (both arena and selfplay)
@@ -2115,13 +2199,25 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             self.send_json(get_faction_breakdown(run, iteration))
         elif path.startswith("/replays/"):
             # Serve replay files
-            replay_path = TRACES_DIR / path[9:]
+            replay_filename = path[9:]  # Strip "/replays/" prefix
+            replay_path = TRACES_DIR / replay_filename
+            print(f"[DEBUG] Replay request: {path}", flush=True)
+            print(f"[DEBUG] Replay filename: {replay_filename}", flush=True)
+            print(f"[DEBUG] Replay path: {replay_path}", flush=True)
+            print(f"[DEBUG] Exists: {replay_path.exists()}", flush=True)
             if replay_path.exists():
-                self.send_response(200)
-                self.send_header("Content-type", "text/html")
-                self.end_headers()
-                self.wfile.write(replay_path.read_bytes())
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-type", "text/html")
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    self.end_headers()
+                    self.wfile.write(replay_path.read_bytes())
+                    print(f"[DEBUG] Served replay: {replay_path}", flush=True)
+                except Exception as e:
+                    print(f"[DEBUG] Error serving replay: {e}", flush=True)
+                    self.send_error(500)
             else:
+                print(f"[DEBUG] Replay not found: {replay_path}", flush=True)
                 self.send_error(404)
         elif path.startswith("/images/"):
             # Serve faction glyph images
@@ -2133,6 +2229,24 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(img_path.read_bytes())
             else:
                 self.send_error(404)
+        elif path == "/api/storage":
+            try:
+                with open('/Users/gremus/cthulhu-wars-mcts-prototype/brain-dashboard/canonical_games.json', 'r') as f:
+                    store = json.load(f)
+                import os
+                import datetime
+                canonical_path = '/Users/gremus/cthulhu-wars-mcts-prototype/brain-dashboard/canonical_games.json'
+                last_updated = datetime.datetime.fromtimestamp(os.path.getmtime(canonical_path)).strftime('%Y-%m-%d %H:%M:%S')
+
+                status = get_current_run_status()
+                data = {
+                    "storage_gb": status.get("claude_storage_gb", 0),
+                    "files_tracked": len(store.get("games", [])),
+                    "last_updated": last_updated
+                }
+                self.send_json(data)
+            except Exception as e:
+                self.send_json({"error": str(e)})
         else:
             super().do_GET()
 
@@ -2348,10 +2462,13 @@ def get_html():
                             <th style="padding:8px;text-align:left;border-bottom:2px solid #0f3460;">Type</th>
                             <th style="padding:8px;text-align:right;border-bottom:2px solid #0f3460;">Wins</th>
                             <th style="padding:8px;text-align:right;border-bottom:2px solid #0f3460;">Total</th>
+                            <th style="padding:8px;text-align:right;border-bottom:2px solid #0f3460;">Win Rate</th>
+                            <th style="padding:8px;text-align:right;border-bottom:2px solid #0f3460;">Best 0-1</th>
+                            <th style="padding:8px;text-align:left;border-bottom:2px solid #0f3460;">Date</th>
                         </tr>
                     </thead>
                     <tbody id="performance-history-body">
-                        <tr><td colspan="9" style="padding:20px;text-align:center;color:#666;">Loading...</td></tr>
+                        <tr><td colspan="12" style="padding:20px;text-align:center;color:#666;">Loading...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -2499,6 +2616,35 @@ def get_html():
                 </div>
             </div>
             <canvas id="doom-chart" width="1000" height="400" style="width:1000px;height:400px;background:#1a1a2e;display:block;"></canvas>
+        </div>
+        <div class="card">
+            <h3>Spellbooks per Game</h3>
+            <div style="margin-bottom:15px;display:flex;gap:15px;align-items:center;flex-wrap:wrap;">
+                <div>
+                    <label style="display:block;margin-bottom:5px;">Runs:</label>
+                    <select id="sb-run-filter" multiple style="width:150px;height:80px;">
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;margin-bottom:5px;">Iters:</label>
+                    <select id="sb-iter-filter" multiple style="width:150px;height:80px;">
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;margin-bottom:5px;">Type:</label>
+                    <div>
+                        <button class="secondary" onclick="setSbTypeFilter('both')" id="sb-type-both">Both</button>
+                        <button class="secondary" onclick="setSbTypeFilter('selfplay')" id="sb-type-selfplay">Self-play</button>
+                        <button class="secondary" onclick="setSbTypeFilter('arena')" id="sb-type-arena">Arena</button>
+                    </div>
+                </div>
+                <div>
+                    <label style="display:block;margin-bottom:5px;">Factions:</label>
+                    <select id="sb-faction-filter" multiple style="width:150px;height:80px;">
+                    </select>
+                </div>
+            </div>
+            <canvas id="sb-chart" width="1000" height="400" style="width:1000px;height:400px;background:#1a1a2e;display:block;"></canvas>
         </div>
         <div class="card">
             <h3>Score per Game</h3>
@@ -2718,11 +2864,13 @@ def get_html():
             const pageData = allPerformanceData.slice(start, end);
 
             const rows = pageData.map(row => {
-                const winRate = row.total_games > 0 ? ((row.wins / row.total_games) * 100).toFixed(0) + '%' : '-';
+                const winRate = row.win_rate !== undefined ? row.win_rate.toFixed(1) + '%' : '-';
                 const avgSBs = row.avg_spellbooks !== undefined ? row.avg_spellbooks.toFixed(1) : '-';
                 const avgAPs = row.avg_length !== undefined ? row.avg_length.toFixed(1) : '-';
                 const avgDoom = row.avg_doom !== undefined ? row.avg_doom.toFixed(1) : '-';
                 const avgScore = row.avg_score !== undefined ? row.avg_score.toFixed(3) : '-';
+                const bestScore = row.best_score !== undefined ? row.best_score.toFixed(3) : '-';
+                const timestamp = row.timestamp || '-';
                 const breakdownId = `perf-breakdown-${row.run}-${row.iter}`;
 
                 // Build faction breakdown HTML if factions data exists
@@ -2736,8 +2884,7 @@ def get_html():
                                 <div><span style="color:#888;">Wins:</span> ${stats.wins || 0} (${stats.win_rate ? (stats.win_rate * 100).toFixed(0) : 0}%)</div>
                                 <div><span style="color:#888;">Avg Doom:</span> ${stats.avg_doom !== undefined ? stats.avg_doom.toFixed(1) : '-'}</div>
                                 <div><span style="color:#888;">Avg SBs:</span> ${stats.avg_sbs !== undefined ? stats.avg_sbs.toFixed(1) : '-'}</div>
-                                <div><span style="color:#888;">Total Doom:</span> ${stats.doom || 0}</div>
-                                <div><span style="color:#888;">Total SBs:</span> ${stats.sbs || 0}</div>
+                                <div><span style="color:#888;">Avg Score:</span> ${stats.avg_score !== undefined ? stats.avg_score.toFixed(3) : '-'}</div>
                             </div>
                         </div>
                     `).join('');
@@ -2752,10 +2899,13 @@ def get_html():
                         <td style="padding:8px;text-align:right;">${avgAPs}</td>
                         <td style="padding:8px;text-align:right;">${avgScore}</td>
                         <td style="padding:8px;">${row.type || '-'}</td>
-                        <td style="padding:8px;text-align:right;">${row.wins}/${row.total_games} (${winRate})</td>
-                        <td style="padding:8px;text-align:right;">${row.total_games}</td>
+                        <td style="padding:8px;text-align:right;">${row.wins}</td>
+                        <td style="padding:8px;text-align:right;">${row.total}</td>
+                        <td style="padding:8px;text-align:right;">${winRate}</td>
+                        <td style="padding:8px;text-align:right;">${bestScore}</td>
+                        <td style="padding:8px;">${timestamp}</td>
                     </tr>
-                    ${factionHtml ? `<tr id="${breakdownId}" style="display:none;"><td colspan="9" style="background:#0f3460;padding:15px;"><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">${factionHtml}</div></td></tr>` : ''}
+                    ${factionHtml ? `<tr id="${breakdownId}" style="display:none;"><td colspan="12" style="background:#0f3460;padding:15px;"><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">${factionHtml}</div></td></tr>` : ''}
                 `;
             }).join('');
 
@@ -2789,7 +2939,8 @@ def get_html():
 
         async function loadIters() {
             const res = await fetch('/api/games');
-            allGamesData = await res.json();
+            const data = await res.json();
+            allGamesData = data.games || data;
 
             // Get unique runs, iters, and factions
             const runs = [...new Set(allGamesData.map(g => g.run))].sort();
@@ -3107,14 +3258,18 @@ def get_html():
         // Progress charts
         let progressData = {selfplay: [], arena: []};
         let doomTypeFilter = 'both';
+        let sbTypeFilter = 'both';
         let scoreTypeFilter = 'both';
         let winsTypeFilter = 'both';
         let doomRunsFilter = [];
+        let sbRunsFilter = [];
         let scoreRunsFilter = [];
         let winsRunsFilter = [];
         let doomItersFilter = [];
+        let sbItersFilter = [];
         let scoreItersFilter = [];
         let doomFactionsFilter = [];
+        let sbFactionsFilter = [];
         let scoreFactionsFilter = [];
 
         async function loadProgress() {
@@ -3130,28 +3285,37 @@ def get_html():
                 const uniqueFactions = [...new Set(allData.map(d => d.faction))].sort();
 
                 const doomRunSelect = document.getElementById('doom-run-filter');
+                const sbRunSelect = document.getElementById('sb-run-filter');
                 const scoreRunSelect = document.getElementById('score-run-filter');
                 const winsRunSelect = document.getElementById('wins-run-filter');
                 const doomIterSelect = document.getElementById('doom-iter-filter');
+                const sbIterSelect = document.getElementById('sb-iter-filter');
                 const scoreIterSelect = document.getElementById('score-iter-filter');
                 const doomFactionSelect = document.getElementById('doom-faction-filter');
+                const sbFactionSelect = document.getElementById('sb-faction-filter');
                 const scoreFactionSelect = document.getElementById('score-faction-filter');
 
                 doomRunSelect.innerHTML = uniqueRuns.map(r => `<option value="${r}" selected>${r}</option>`).join('');
+                sbRunSelect.innerHTML = uniqueRuns.map(r => `<option value="${r}" selected>${r}</option>`).join('');
                 scoreRunSelect.innerHTML = uniqueRuns.map(r => `<option value="${r}" selected>${r}</option>`).join('');
                 winsRunSelect.innerHTML = uniqueRuns.map(r => `<option value="${r}" selected>${r}</option>`).join('');
                 doomIterSelect.innerHTML = uniqueIters.map(i => `<option value="${i}" selected>${i}</option>`).join('');
+                sbIterSelect.innerHTML = uniqueIters.map(i => `<option value="${i}" selected>${i}</option>`).join('');
                 scoreIterSelect.innerHTML = uniqueIters.map(i => `<option value="${i}" selected>${i}</option>`).join('');
                 doomFactionSelect.innerHTML = uniqueFactions.map(f => `<option value="${f}" selected>${f}</option>`).join('');
+                sbFactionSelect.innerHTML = uniqueFactions.map(f => `<option value="${f}" selected>${f}</option>`).join('');
                 scoreFactionSelect.innerHTML = uniqueFactions.map(f => `<option value="${f}" selected>${f}</option>`).join('');
 
                 // Initialize with all runs, iters, and factions selected
                 doomRunsFilter = uniqueRuns;
+                sbRunsFilter = uniqueRuns;
                 scoreRunsFilter = uniqueRuns;
                 winsRunsFilter = uniqueRuns;
                 doomItersFilter = uniqueIters;
+                sbItersFilter = uniqueIters;
                 scoreItersFilter = uniqueIters;
                 doomFactionsFilter = uniqueFactions;
+                sbFactionsFilter = uniqueFactions;
                 scoreFactionsFilter = uniqueFactions;
 
                 doomRunSelect.onchange = () => {
@@ -3182,8 +3346,21 @@ def get_html():
                     winsRunsFilter = Array.from(winsRunSelect.selectedOptions).map(o => o.value);
                     drawWinsChart();
                 };
+                sbRunSelect.onchange = () => {
+                    sbRunsFilter = Array.from(sbRunSelect.selectedOptions).map(o => o.value);
+                    drawSbChart();
+                };
+                sbIterSelect.onchange = () => {
+                    sbItersFilter = Array.from(sbIterSelect.selectedOptions).map(o => parseInt(o.value));
+                    drawSbChart();
+                };
+                sbFactionSelect.onchange = () => {
+                    sbFactionsFilter = Array.from(sbFactionSelect.selectedOptions).map(o => o.value);
+                    drawSbChart();
+                };
 
                 drawDoomChart();
+                drawSbChart();
                 drawScoreChart();
                 drawWinsChart();
             } catch (e) {
@@ -3196,6 +3373,13 @@ def get_html():
             document.querySelectorAll('[id^="doom-type-"]').forEach(b => b.style.background = '#0f3460');
             document.getElementById('doom-type-' + filter).style.background = '#e94560';
             drawDoomChart();
+        }
+
+        function setSbTypeFilter(filter) {
+            sbTypeFilter = filter;
+            document.querySelectorAll('[id^="sb-type-"]').forEach(b => b.style.background = '#0f3460');
+            document.getElementById('sb-type-' + filter).style.background = '#e94560';
+            drawSbChart();
         }
 
         function setScoreTypeFilter(filter) {
@@ -3422,6 +3606,173 @@ def get_html():
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '11px sans-serif';
                 ctx.fillText(`${run} OVERALL m=${m.toFixed(2)}`, w - 200, 25);
+            });
+        }
+
+
+        function drawSbChart() {
+            const canvas = document.getElementById('sb-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            let data = [];
+            if (sbTypeFilter === 'both') data = [...progressData.selfplay, ...progressData.arena];
+            else if (sbTypeFilter === 'selfplay') data = progressData.selfplay;
+            else data = progressData.arena;
+
+            // Filter by runs, iters, and factions
+            data = data.filter(d => sbRunsFilter.includes(d.run) && sbItersFilter.includes(d.iter) && sbFactionsFilter.includes(d.faction));
+
+            if (!data.length) {
+                ctx.fillStyle = '#888';
+                ctx.font = '16px sans-serif';
+                ctx.fillText('No data', w/2 - 30, h/2);
+                return;
+            }
+
+            // Sort by run_iter_game_num to ensure proper ordering
+            data.sort((a, b) => a.run_iter_game_num - b.run_iter_game_num);
+
+            // Fixed Y-axis range for spellbooks
+            const minY = 0;
+            const maxY = 6;
+            const rangeY = maxY - minY;
+
+            // Group by iteration
+            const runIters = [...new Set(data.map(d => `${d.run}_I${String(d.iter).padStart(2, '0')}`))];
+            const showAverages = runIters.length > 10;
+
+            // Map data points to evenly-spaced X positions
+            const positionedData = [];
+            let xPos = 0;
+            runIters.forEach((runIter, iterIdx) => {
+                const [run, iterStr] = runIter.split('_I');
+                const iter = parseInt(iterStr);
+                const iterGames = data.filter(d => d.run === run && d.iter === iter);
+
+                if (showAverages) {
+                    const avgSbs = iterGames.reduce((s, d) => s + d.spellbooks, 0) / iterGames.length;
+                    positionedData.push({
+                        xPos: xPos++,
+                        sbs: avgSbs,
+                        label: runIter,
+                        run: run,
+                        iter: iter,
+                        games: iterGames
+                    });
+                } else {
+                    iterGames.forEach((game, gameIdx) => {
+                        positionedData.push({
+                            xPos: xPos++,
+                            sbs: game.spellbooks,
+                            label: game.run_iter_game,
+                            run: run,
+                            iter: iter,
+                            games: [game]
+                        });
+                    });
+                }
+            });
+
+            const rangeX = Math.max(1, positionedData.length - 1);
+
+            // Axes
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(60, 20);
+            ctx.lineTo(60, h-60);
+            ctx.lineTo(w-20, h-60);
+            ctx.stroke();
+
+            // Horizontal gridlines (every 1 spellbook)
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]);
+            for (let sb = 1; sb <= maxY; sb++) {
+                const y = h - 60 - ((sb - minY) / rangeY) * (h - 80);
+                ctx.beginPath();
+                ctx.moveTo(60, y);
+                ctx.lineTo(w - 20, y);
+                ctx.stroke();
+                ctx.fillStyle = '#666';
+                ctx.font = '9px sans-serif';
+                ctx.fillText(sb.toString(), 35, y + 3);
+            }
+            ctx.setLineDash([]);
+
+            // Y-axis labels
+            ctx.fillStyle = '#888';
+            ctx.font = '11px sans-serif';
+            ctx.fillText('SBs', 20, 15);
+            ctx.font = '9px sans-serif';
+            ctx.fillText(maxY.toString(), 35, 30);
+            ctx.fillText(minY.toString(), 35, h-65);
+
+            // X-axis labels
+            const labelStep = Math.max(1, Math.ceil(positionedData.length / 15));
+            ctx.fillStyle = '#888';
+            ctx.font = '8px sans-serif';
+            positionedData.filter((_, i) => i % labelStep === 0).forEach(d => {
+                const x = 60 + (d.xPos / rangeX) * (w - 80);
+                ctx.save();
+                ctx.translate(x, h-42);
+                ctx.rotate(-Math.PI/4);
+                ctx.fillText(d.label, 0, 0);
+                ctx.restore();
+            });
+
+            // Draw data by iteration with regression lines
+            const colors = ['#4ade80', '#e94560', '#60a5fa', '#facc15', '#f97316', '#8b5cf6', '#ec4899', '#14b8a6'];
+
+            runIters.forEach((runIter, idx) => {
+                const [run, iterStr] = runIter.split('_I');
+                const iter = parseInt(iterStr);
+                const iterData = positionedData.filter(d => d.run === run && d.iter === iter);
+
+                if (iterData.length === 0) return;
+
+                const color = colors[idx % colors.length];
+
+                // Calculate regression
+                if (iterData.length >= 2) {
+                    const n = iterData.length;
+                    const sx = iterData.reduce((s, d) => s + d.xPos, 0);
+                    const sy = iterData.reduce((s, d) => s + d.sbs, 0);
+                    const sxx = iterData.reduce((s, d) => s + d.xPos * d.xPos, 0);
+                    const sxy = iterData.reduce((s, d) => s + d.xPos * d.sbs, 0);
+
+                    const slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+                    const intercept = (sy - slope * sx) / n;
+
+                    if (isFinite(slope) && isFinite(intercept)) {
+                        ctx.strokeStyle = color;
+                        ctx.globalAlpha = 0.3;
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        const x1 = 60 + (iterData[0].xPos / rangeX) * (w - 80);
+                        const y1 = h - 60 - ((slope * iterData[0].xPos + intercept - minY) / rangeY) * (h - 80);
+                        const x2 = 60 + (iterData[iterData.length-1].xPos / rangeX) * (w - 80);
+                        const y2 = h - 60 - ((slope * iterData[iterData.length-1].xPos + intercept - minY) / rangeY) * (h - 80);
+                        ctx.moveTo(x1, Math.max(20, Math.min(h-60, y1)));
+                        ctx.lineTo(x2, Math.max(20, Math.min(h-60, y2)));
+                        ctx.stroke();
+                        ctx.globalAlpha = 1.0;
+                    }
+                }
+
+                // Draw points
+                iterData.forEach(d => {
+                    const x = 60 + (d.xPos / rangeX) * (w - 80);
+                    const y = h - 60 - ((d.sbs - minY) / rangeY) * (h - 80);
+
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 3, 0, 2 * Math.PI);
+                    ctx.fill();
+                });
             });
         }
 
@@ -3823,11 +4174,11 @@ def rebuild_canonical_store():
     try:
         print("Rebuilding canonical store...", flush=True)
         result = subprocess.run(
-            ["python3", "rebuild_canonical_clean.py"],
+            ["python3", "build_canonical_store.py"],
             cwd=str(Path(__file__).parent),
             capture_output=True,
             text=True,
-            timeout=30
+            timeout=120
         )
         if result.returncode == 0:
             print("Canonical store rebuilt successfully", flush=True)

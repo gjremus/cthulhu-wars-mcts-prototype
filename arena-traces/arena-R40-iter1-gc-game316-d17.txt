@@ -1,0 +1,900 @@
+PlayDirectionAction(GC, [GC, BG, YS, CC])
+MoveAction(GC, GC/Acolyte/2, SouthPacific, NorthPacific, 1)
+MoveDoneAction(GC)
+EliminateTwoCultistsAction(BG, BG/Acolyte/2, BG/Acolyte/3)
+SpellbookAction(BG, RedSign, PreMainAction(BG))
+EndTurnAction(BG)
+Provide3DoomAction(YS, BG)
+SpellbookAction(YS, Passion, PreMainAction(YS))
+MoveAction(CC, CC/Acolyte/2, Arabia, IndianOcean, 1)
+MoveDoneAction(CC)
+BuildGateAction(GC, NorthPacific)
+SummonAction(BG, Ghoul, WestAfrica)
+EndTurnAction(BG)
+MoveAction(YS, YS/Acolyte/4, Europe, NorthAsia, 1)
+MoveDoneAction(YS)
+BuildGateAction(CC, IndianOcean)
+SummonAction(GC, Shoggoth, SouthPacific)
+MoveAction(BG, BG/Ghoul/1, WestAfrica, Arabia, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+AwakenAction(YS, KingInYellow, NorthAsia, 4)
+SpellbookAction(YS, ScreamingDead, PreMainAction(YS))
+SummonAction(CC, Nightgaunt, Arabia)
+SummonAction(GC, DeepOne, NorthPacific)
+MoveAction(BG, BG/Ghoul/1, Arabia, IndianOcean, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+BuildGateAction(YS, NorthAsia)
+SummonAction(CC, Nightgaunt, IndianOcean)
+SummonAction(GC, DeepOne, SouthPacific)
+SummonAction(BG, DarkYoung, WestAfrica)
+EndTurnAction(BG)
+MoveAction(CC, CC/Nightgaunt/1, Arabia, Europe, 1)
+MoveDoneAction(CC)
+ControlGateAction(BG, WestAfrica, BG/DarkYoung/1, MainAction(BG))
+MainAction(BG)
+MoveAction(BG, BG/Ghoul/1, IndianOcean, Arabia, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+SummonAction(CC, Nightgaunt, Arabia)
+MoveAction(BG, BG/Ghoul/1, Arabia, Europe, 1)
+EndTurnAction(BG)
+FirstPlayerAction(GC, CC)
+PlayDirectionAction(CC, [CC, GC, BG, YS])
+SpellbookAction(GC, Submerge, DoomPhaseAction)
+DoomDoneAction(CC)
+RitualAction(GC, 5, 1)
+DoomDoneAction(GC)
+DoomDoneAction(BG)
+DoomDoneAction(YS)
+AwakenAction(CC, Nyarlathotep, IndianOcean, 10)
+SpellbookAction(CC, Emissary, PreMainAction(CC))
+SummonAction(GC, Starspawn, SouthPacific)
+CaptureAction(BG, Europe, YS, None)
+EndTurnAction(BG)
+AwakenAction(YS, Hastur, NorthAsia, 10)
+SpellbookAction(YS, ThirdEye, PreMainAction(YS))
+SummonAction(GC, Shoggoth, SouthPacific)
+CaptureAction(BG, Europe, YS, None)
+EndTurnAction(BG)
+SummonAction(YS, Undead, Europe)
+SummonAction(BG, Ghoul, WestAfrica)
+EndTurnAction(BG)
+DesecrateMainAction(YS, NorthAsia, true)
+DesecratePlaceAction(YS, NorthAsia, Undead)
+SpellbookAction(YS, HWINTBN, PreMainAction(YS))
+MoveAction(BG, BG/Ghoul/2, WestAfrica, Arabia, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+SummonAction(BG, DarkYoung, WestAfrica)
+EndTurnAction(BG)
+FirstPlayerAction(CC, BG)
+PlayDirectionAction(BG, [BG, YS, CC, GC])
+DoomDoneAction(BG)
+DoomDoneAction(YS)
+DoomDoneAction(CC)
+RitualAction(GC, 6, 1)
+DoomDoneAction(GC)
+SummonAction(BG, DarkYoung, WestAfrica)
+EndTurnAction(BG)
+ScreamingDeadAction(YS, NorthAsia, Arabia)
+ScreamingDeadFollowAction(YS, NorthAsia, Arabia, Undead)
+EndTurnAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, IndianOcean, Arabia, 1)
+MoveDoneAction(CC)
+SummonAction(GC, Starspawn, SouthPacific)
+SummonAction(BG, Fungi, WestAfrica)
+EndTurnAction(BG)
+MoveAction(YS, YS/Hastur/1, NorthAsia, Arabia, 1)
+MoveDoneAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, Arabia, NorthAsia, 1)
+MoveDoneAction(CC)
+SummonAction(GC, DeepOne, NorthPacific)
+MoveAction(BG, BG/Ghoul/2, Arabia, NorthAsia, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+AttackAction(YS, Arabia, CC, None)
+AssignKillAction(YS, 1, CC, CC/Acolyte/4)
+AssignPainAction(YS, 2, CC, CC/Acolyte/6)
+AssignPainAction(YS, 1, CC, CC/Acolyte/5)
+RetreatUnitAction(CC, CC/Acolyte/5, IndianOcean)
+RetreatUnitAction(CC, CC/Acolyte/6, IndianOcean)
+CaptureAction(CC, NorthAsia, YS, None)
+SpellbookAction(CC, ThousandForms, PreMainAction(CC))
+MoveAction(BG, BG/Ghoul/2, NorthAsia, NorthPacific, 1)
+MoveDoneAction(BG)
+SpellbookAction(BG, Necrophagy, PreMainAction(BG))
+EndTurnAction(BG)
+AttackAction(YS, Arabia, CC, None)
+NecrophagyAction(BG, BG/Ghoul/2, NorthPacific)
+NecrophagyAction(BG, BG/Ghoul/1, Europe)
+AssignPainAction(YS, 2, YS, YS/Undead/2)
+AssignPainAction(YS, 1, YS, YS/KingInYellow/1)
+RetreatUnitAction(YS, YS/KingInYellow/1, WestAfrica)
+RetreatUnitAction(YS, YS/Undead/2, WestAfrica)
+RetreatUnitAction(CC, CC/Nightgaunt/3, NorthAsia)
+RetreatUnitAction(CC, CC/Acolyte/1, NorthAsia)
+RetreatUnitAction(CC, CC/Acolyte/3, NorthAsia)
+MoveAction(CC, CC/Nyarlathotep/1, NorthAsia, WestAfrica, 1)
+MoveDoneAction(CC)
+AttackAction(BG, WestAfrica, YS, None)
+AssignKillAction(YS, 1, YS, YS/Undead/2)
+BattleDoneAction(BG)
+RetreatUnitAction(YS, YS/KingInYellow/1, EastAfrica)
+EndTurnAction(BG)
+RecruitAction(YS, Acolyte, Arabia)
+CaptureAction(CC, WestAfrica, BG, None)
+AttackAction(BG, WestAfrica, CC, None)
+BattleDoneAction(BG)
+AssignPainAction(BG, 1, BG, BG/Fungi/1)
+RetreatUnitAction(BG, BG/Fungi/1, Arabia)
+RetreatUnitAction(CC, CC/Nyarlathotep/1, EastAfrica)
+EndTurnAction(BG)
+MoveAction(YS, YS/Hastur/1, Arabia, EastAfrica, 1)
+MoveDoneAction(YS)
+AttackAction(CC, EastAfrica, YS, None)
+NecrophagyAction(BG, BG/Ghoul/2, Arabia)
+NecrophagyAction(BG, BG/Ghoul/1, Arabia)
+HarbingerPowerAction(CC, YS/Hastur/1, 5)
+HarbingerPowerAction(CC, YS/KingInYellow/1, 2)
+RetreatUnitAction(YS, YS/Hastur/1, Arabia)
+RetreatUnitAction(YS, YS/KingInYellow/1, Arabia)
+MoveAction(BG, BG/Ghoul/1, EastAfrica, IndianOcean, 1)
+MoveDoneAction(BG)
+SpellbookAction(BG, Ghroth, PreMainAction(BG))
+EndTurnAction(BG)
+DesecrateMainAction(YS, Arabia, true)
+DesecratePlaceAction(YS, Arabia, Undead)
+AwakenAction(CC, Nyarlathotep, IndianOcean, 10)
+MoveAction(BG, BG/Ghoul/2, EastAfrica, IndianOcean, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+DesecrateMainAction(YS, Arabia, true)
+DesecratePlaceAction(YS, Arabia, Undead)
+ThousandFormsMainAction(CC)
+ThousandFormsAskAction(CC, 3, [], [YS, BG], 5, BG, 0)
+ThousandFormsAskAction(CC, 3, [BG->0], [BG, YS], 5, YS, 0)
+ThousandFormsAskAction(CC, 3, [YS->0], [YS, BG], 4, BG, 0)
+ThousandFormsAskAction(CC, 3, [BG->0], [BG, YS], 4, YS, 0)
+ThousandFormsAskAction(CC, 3, [YS->0], [YS, BG], 3, BG, 0)
+ThousandFormsAskAction(CC, 3, [BG->0], [BG, YS], 2, YS, 2)
+ThousandFormsAskAction(CC, 3, [YS->2], [YS, BG], 0, BG, 1)
+RecruitAction(BG, Acolyte, WestAfrica)
+EndTurnAction(BG)
+MoveAction(CC, CC/Nyarlathotep/1, IndianOcean, NorthPacific, 1)
+PlayDirectionAction(CC, [CC, YS, BG, GC])
+DoomDoneAction(CC)
+DoomDoneAction(YS)
+DoomDoneAction(BG)
+RitualAction(GC, 7, 1)
+DoomDoneAction(GC)
+CaptureAction(CC, NorthPacific, GC, None)
+ScreamingDeadAction(YS, Arabia, EastAfrica)
+ScreamingDeadFollowAction(YS, Arabia, EastAfrica, Undead)
+ScreamingDeadDoneAction(YS)
+EndTurnAction(YS)
+AwakenEliminateTwoCultistsAction(BG, ShubNiggurath, [WestAfrica], BG/Acolyte/2, BG/Acolyte/4)
+SpellbookAction(BG, BloodSacrifice, PreMainAction(BG))
+EndTurnAction(BG)
+SummonAction(GC, DeepOne, SouthPacific)
+RecruitAction(CC, Acolyte, NorthPacific)
+SpellbookAction(CC, Madness, PreMainAction(CC))
+DesecrateMainAction(YS, EastAfrica, true)
+DesecratePlaceAction(YS, EastAfrica, Acolyte)
+AvatarAction(BG, WestAfrica, NorthAsia, CC)
+AvatarReplacementAction(CC, BG, NorthAsia, WestAfrica, CC/Nightgaunt/3)
+EndTurnAction(BG)
+AttackAction(GC, NorthPacific, CC, None)
+AssignKillAction(CC, 1, CC, CC/Nyarlathotep/1)
+NecrophagyAction(BG, BG/Ghoul/1, IndianOcean)
+NecrophagyAction(BG, BG/Ghoul/2, IndianOcean)
+RetreatOrderAction(CC, CC, GC)
+RetreatUnitAction(CC, CC/Nyarlathotep/1, IndianOcean)
+RetreatUnitAction(CC, CC/Acolyte/4, IndianOcean)
+RetreatUnitAction(CC, GC/DeepOne/1, NorthAmerica)
+RetreatUnitAction(CC, GC/DeepOne/3, SouthAsia)
+MoveAction(CC, CC/Nyarlathotep/1, IndianOcean, EastAfrica, 1)
+MoveDoneAction(CC)
+MoveAction(YS, YS/Hastur/1, Arabia, EastAfrica, 1)
+MoveDoneAction(YS)
+MoveAction(GC, GC/Acolyte/3, SouthPacific, NorthPacific, 1)
+MoveAction(CC, CC/Nyarlathotep/1, EastAfrica, NorthPacific, 1)
+MoveDoneAction(CC)
+DesecrateMainAction(YS, EastAfrica, true)
+DesecratePlaceAction(YS, EastAfrica, Undead)
+SpellbookAction(YS, Shriek, PreMainAction(YS))
+CaptureAction(CC, NorthPacific, GC, None)
+ScreamingDeadAction(YS, EastAfrica, IndianOcean)
+ScreamingDeadFollowAction(YS, EastAfrica, IndianOcean, Undead)
+ScreamingDeadFollowAction(YS, EastAfrica, IndianOcean, Undead)
+EndTurnAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, NorthPacific, IndianOcean, 1)
+MoveDoneAction(CC)
+MoveAction(YS, YS/Hastur/1, EastAfrica, IndianOcean, 1)
+MoveDoneAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, IndianOcean, Europe, 1)
+MoveDoneAction(CC)
+AttackAction(YS, IndianOcean, CC, None)
+AssignKillAction(YS, 2, CC, CC/Acolyte/6)
+AssignKillAction(YS, 1, CC, CC/Acolyte/4)
+NecrophagyAction(BG, BG/Ghoul/2, NorthPacific)
+BattleDoneAction(BG)
+AssignPainAction(YS, 1, YS, YS/Undead/4)
+RetreatOrderAction(CC, CC, YS)
+RetreatUnitAction(CC, CC/Nightgaunt/2, NorthPacific)
+RetreatUnitAction(CC, CC/Acolyte/2, SouthAtlantic)
+RetreatUnitAction(CC, CC/Acolyte/5, NorthPacific)
+RetreatUnitAction(CC, YS/Undead/4, SouthAsia)
+MoveAction(CC, CC/Nyarlathotep/1, Europe, Arabia, 1)
+MoveDoneAction(CC)
+DesecrateMainAction(YS, IndianOcean, true)
+DesecratePlaceAction(YS, IndianOcean, Acolyte)
+CaptureAction(CC, Arabia, YS, None)
+DesecrateMainAction(YS, IndianOcean, true)
+DesecratePlaceAction(YS, IndianOcean, Undead)
+RecruitAction(CC, Acolyte, Arabia)
+MoveAction(YS, YS/Undead/4, SouthAsia, NorthAsia, 1)
+ThousandFormsMainAction(CC)
+RecruitAction(CC, Acolyte, NorthPacific)
+MoveAction(CC, CC/Acolyte/2, SouthAtlantic, Arabia, 1)
+PlayDirectionAction(CC, [CC, GC, BG, YS])
+SpellbookAction(CC, SeekAndDestroy, DoomPhaseAction)
+DoomDoneAction(CC)
+RitualAction(GC, 7, 1)
+DoomDoneAction(GC)
+BloodSacrificeAction(BG, WestAfrica, BG/Acolyte/5)
+DoomDoneAction(BG)
+DoomDoneAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, Arabia, NorthAsia, 1)
+MoveAction(CC, CC/Nightgaunt/3, WestAfrica, Arabia, 1)
+MoveDoneAction(CC)
+RecruitAction(GC, Acolyte, SouthPacific)
+AvatarAction(BG, NorthAsia, Arabia, CC)
+AvatarReplacementAction(CC, BG, Arabia, NorthAsia, CC/Acolyte/2)
+EndTurnAction(BG)
+ScreamingDeadAction(YS, IndianOcean, NorthPacific)
+ScreamingDeadFollowAction(YS, IndianOcean, NorthPacific, Undead)
+ScreamingDeadDoneAction(YS)
+EndTurnAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, NorthAsia, NorthPacific, 1)
+MoveAction(CC, CC/Nightgaunt/1, Europe, NorthAsia, 1)
+MoveAction(CC, CC/Acolyte/3, NorthAsia, ArcticOcean, 1)
+MoveDoneAction(CC)
+CaptureAction(BG, Arabia, CC, None)
+EndTurnAction(BG)
+MoveAction(YS, YS/Hastur/1, IndianOcean, NorthPacific, 1)
+MoveDoneAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, NorthPacific, SouthPacific, 1)
+MoveDoneAction(CC)
+RecruitAction(BG, Acolyte, Arabia)
+EndTurnAction(BG)
+AttackAction(YS, NorthPacific, CC, None)
+NecrophagyAction(BG, BG/Ghoul/2, IndianOcean)
+NecrophagyAction(BG, BG/Ghoul/1, NorthPacific)
+AssignPainAction(YS, 2, YS, YS/Undead/2)
+AssignPainAction(YS, 1, YS, YS/KingInYellow/1)
+RetreatOrderAction(CC, CC, YS)
+RetreatUnitAction(CC, CC/Nightgaunt/2, SouthPacific)
+RetreatUnitAction(CC, CC/Acolyte/5, SouthPacific)
+RetreatUnitAction(CC, CC/Acolyte/6, SouthPacific)
+RetreatUnitAction(CC, YS/KingInYellow/1, NorthAtlantic)
+RetreatUnitAction(CC, YS/Undead/2, SouthAsia)
+CaptureAction(CC, SouthPacific, GC, None)
+AvatarAction(BG, Arabia, NorthAsia, CC)
+AvatarReplacementAction(CC, BG, NorthAsia, Arabia, CC/Acolyte/1)
+EndTurnAction(BG)
+RecruitAction(YS, Acolyte, NorthPacific)
+MoveAction(CC, CC/Nyarlathotep/1, SouthPacific, NorthAsia, 1)
+MoveDoneAction(CC)
+AvatarAction(BG, NorthAsia, IndianOcean, YS)
+AvatarReplacementAction(YS, BG, IndianOcean, NorthAsia, YS/Undead/5)
+EndTurnAction(BG)
+ScreamingDeadAction(YS, NorthAtlantic, NorthAmerica)
+DesecrateMainAction(YS, NorthAmerica, true)
+DesecratePlaceAction(YS, NorthAmerica, Byakhee)
+EndTurnAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, NorthAsia, SouthPacific, 1)
+MoveDoneAction(CC)
+CaptureAction(BG, IndianOcean, YS, None)
+EndTurnAction(BG)
+ScreamingDeadAction(YS, NorthAmerica, ArcticOcean)
+EndTurnAction(YS)
+CaptureAction(CC, SouthPacific, GC, None)
+RecruitAction(BG, Acolyte, IndianOcean)
+EndTurnAction(BG)
+CaptureAction(YS, ArcticOcean, CC, None)
+EndTurnAction(YS)
+CaptureAction(CC, SouthPacific, GC, None)
+RecruitAction(BG, Acolyte, IndianOcean)
+EndTurnAction(BG)
+DesecrateMainAction(YS, ArcticOcean, true)
+DesecratePlaceAction(YS, ArcticOcean, Byakhee)
+EndTurnAction(YS)
+CaptureAction(CC, SouthPacific, GC, None)
+DesecrateMainAction(YS, ArcticOcean, true)
+DesecratePlaceAction(YS, ArcticOcean, Undead)
+EndTurnAction(YS)
+CaptureAction(CC, SouthPacific, GC, None)
+DesecrateMainAction(YS, ArcticOcean, true)
+EndTurnAction(YS)
+MoveAction(CC, CC/Nyarlathotep/1, SouthPacific, NorthAsia, 1)
+MoveDoneAction(CC)
+DesecrateMainAction(YS, ArcticOcean, true)
+EndTurnAction(YS)
+ThousandFormsMainAction(CC)
+ThousandFormsAskAction(CC, 1, [], [YS], 0, YS, -1)
+ScreamingDeadAction(YS, ArcticOcean, NorthAtlantic)
+ScreamingDeadFollowAction(YS, ArcticOcean, NorthAtlantic, Undead)
+MoveAction(YS, YS/Hastur/1, NorthPacific, NorthAtlantic, 1)
+MoveAction(CC, CC/Nyarlathotep/1, NorthAsia, NorthPacific, 1)
+MoveDoneAction(CC)
+CaptureAction(CC, NorthPacific, YS, None)
+DesecrateMainAction(YS, NorthAtlantic, true)
+PlayDirectionAction(BG, [BG, GC, CC, YS])
+BloodSacrificeAction(BG, WestAfrica, BG/Acolyte/6)
+DoomDoneAction(BG)
+RitualAction(GC, 8, 1)
+DoomDoneAction(GC)
+DoomDoneAction(CC)
+DoomDoneAction(YS)
+MoveAction(BG, BG/DarkYoung/3, WestAfrica, EastAfrica, 1)
+MoveDoneAction(BG)
+EndTurnAction(BG)
+RecruitAction(CC, Acolyte, NorthPacific)
+HWINTBNAction(YS, NorthAtlantic, Europe)
+EndTurnAction(YS)
+CaptureAction(BG, EastAfrica, YS, None)
+EndTurnAction(BG)
+Pay4PowerMainAction(CC)
+SpellbookAction(CC, Invisibility, PreMainAction(CC))
+ScreamingDeadAction(YS, NorthAtlantic, Scandinavia)
+ScreamingDeadFollowAction(YS, NorthAtlantic, Scandinavia, Undead)
+ShriekAction(YS, Scandinavia)
+ShriekFromAction(YS, ArcticOcean, Scandinavia)
+ShriekFromAction(YS, NorthAmerica, Scandinavia)
+ShriekFromAction(YS, ArcticOcean, Scandinavia)
+ShriekFromAction(YS, ArcticOcean, Scandinavia)
+EndTurnAction(YS)
+BuildGateAction(BG, EastAfrica)
+EndTurnAction(BG)
+Pay6PowerMainAction(CC)
+EndTurnAction(CC)
+DesecrateMainAction(YS, Scandinavia, true)
+EndTurnAction(YS)
+SummonAction(BG, Fungi, IndianOcean)
+EndTurnAction(BG)
+ThousandFormsMainAction(CC)
+ThousandFormsAskAction(CC, 4, [], [BG, YS], 5, YS, 0)
+ThousandFormsAskAction(CC, 4, [YS->0], [YS, BG], 5, BG, 0)
+ThousandFormsAskAction(CC, 4, [BG->0], [BG, YS], 4, YS, 0)
+ThousandFormsAskAction(CC, 4, [YS->0], [YS, BG], 4, BG, 1)
+ThousandFormsAskAction(CC, 4, [BG->1], [BG, YS], 3, YS, 1)
+ThousandFormsAskAction(CC, 4, [YS->1], [YS, BG], 3, BG, 2)
+ThousandFormsAskAction(CC, 4, [BG->2], [BG, YS], 3, YS, 0)
+ThousandFormsAskAction(CC, 4, [YS->0], [YS, BG], 2, BG, 0)
+ThousandFormsAskAction(CC, 4, [BG->0], [BG, YS], 1, YS, 0)
+ThousandFormsAskAction(CC, 4, [YS->0], [YS, BG], 0, BG, 0)
+EndTurnAction(CC)
+ScreamingDeadAction(YS, Scandinavia, NorthAsia)
+ScreamingDeadFollowAction(YS, Scandinavia, NorthAsia, Undead)
+MoveAction(YS, YS/Hastur/1, Europe, NorthAsia, 1)
+MoveDoneAction(YS)
+EndTurnAction(YS)
+AvatarAction(BG, IndianOcean, SouthPacific, CC)
+AvatarReplacementAction(CC, BG, SouthPacific, IndianOcean, CC/Nightgaunt/2)
+SpellbookAction(BG, ThousandYoung, PreMainAction(BG))
+EndTurnAction(BG)
+MoveAction(CC, CC/Acolyte/2, NorthAsia, NorthAtlantic, 1)
+MoveDoneAction(CC)
+EndTurnAction(CC)
+RecruitAction(YS, Acolyte, NorthAsia)
+EndTurnAction(YS)
+CaptureAction(BG, SouthPacific, CC, None)
+EndTurnAction(BG)
+MoveAction(CC, CC/Acolyte/5, SouthPacific, ArcticOcean, 1)
+MoveDoneAction(CC)
+EndTurnAction(CC)
+ScreamingDeadAction(YS, NorthAsia, Arabia)
+ScreamingDeadFollowAction(YS, NorthAsia, Arabia, Undead)
+ScreamingDeadFollowAction(YS, NorthAsia, Arabia, Undead)
+ScreamingDeadDoneAction(YS)
+MoveAction(YS, YS/Hastur/1, NorthAsia, Arabia, 1)
+MoveDoneAction(YS)
+EndTurnAction(YS)
+RecruitAction(BG, Acolyte, SouthPacific)
+EndTurnAction(BG)
+SummonAction(CC, HuntingHorror, NorthPacific)
+EndTurnAction(CC)
+CaptureAction(YS, Arabia, BG, None)
+EndTurnAction(YS)
+SummonAction(BG, Fungi, SouthPacific)
+EndTurnAction(BG)
+SummonAction(CC, HuntingHorror, NorthPacific)
+CaptureAction(YS, Arabia, CC, None)
+EndTurnAction(YS)
+AvatarAction(BG, SouthPacific, NorthAsia, YS)
+AvatarReplacementAction(YS, BG, NorthAsia, SouthPacific, YS/Undead/6)
+EndTurnAction(BG)
+MoveAction(YS, YS/Acolyte/6, Europe, Arabia, 1)
+MoveDoneAction(YS)
+EndTurnAction(YS)
+CaptureAction(BG, NorthAsia, YS, None)
+EndTurnAction(BG)
+ScreamingDeadAction(YS, Arabia, IndianOcean)
+ScreamingDeadFollowAction(YS, Arabia, IndianOcean, Undead)
+ScreamingDeadFollowAction(YS, Arabia, IndianOcean, Undead)
+ScreamingDeadDoneAction(YS)
+EndTurnAction(YS)
+RecruitAction(BG, Acolyte, NorthAsia)
+EndTurnAction(BG)
+CaptureAction(YS, IndianOcean, BG, None)
+EndTurnAction(YS)
+SummonAction(BG, Fungi, NorthAsia)
+CaptureAction(YS, IndianOcean, BG, None)
+EndTurnAction(YS)
+RecruitAction(BG, Acolyte, SouthPacific)
+MoveAction(YS, YS/Hastur/1, Arabia, IndianOcean, 1)
+PlayDirectionAction(BG, [BG, GC, CC, YS])
+RitualAction(BG, 8, 1)
+BloodSacrificeAction(BG, SouthPacific, BG/Acolyte/4)
+DoomDoneAction(BG)
+RitualAction(GC, 9, 1)
+DoomDoneAction(GC)
+RitualAction(YS, 10, 1)
+DoomDoneAction(YS)
+
+<div class="log-entry">Great Cthulhu set play direction</div>
+<div class="log-entry">Great Cthulhu moved Acolyte from SouthPacific to NorthPacific</div>
+<div class="log-entry">Great Cthulhu finished moving</div>
+<div class="log-entry">Black Goat EliminateTwoCultists</div>
+<div class="log-entry">Black Goat earned RedSign</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Provide3Doom</div>
+<div class="log-entry">Yellow Sign earned Passion</div>
+<div class="log-entry">Crawling Chaos moved Acolyte from Arabia to IndianOcean</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Great Cthulhu built gate in NorthPacific</div>
+<div class="log-entry">Black Goat placed Ghoul in WestAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign moved Acolyte from Europe to NorthAsia</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Crawling Chaos built gate in IndianOcean</div>
+<div class="log-entry">Great Cthulhu placed Shoggoth in SouthPacific</div>
+<div class="log-entry">Black Goat moved Ghoul from WestAfrica to Arabia</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign spent 4 Power to awaken KingInYellow in NorthAsia</div>
+<div class="log-entry">Yellow Sign earned ScreamingDead</div>
+<div class="log-entry">Crawling Chaos placed Nightgaunt in Arabia</div>
+<div class="log-entry">Great Cthulhu placed DeepOne in NorthPacific</div>
+<div class="log-entry">Black Goat moved Ghoul from Arabia to IndianOcean</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign built gate in NorthAsia</div>
+<div class="log-entry">Crawling Chaos placed Nightgaunt in IndianOcean</div>
+<div class="log-entry">Great Cthulhu placed DeepOne in SouthPacific</div>
+<div class="log-entry">Black Goat placed DarkYoung in WestAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nightgaunt from Arabia to Europe</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Black Goat ControlGate</div>
+<div class="log-entry">Black Goat Main</div>
+<div class="log-entry">Black Goat moved Ghoul from IndianOcean to Arabia</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos placed Nightgaunt in Arabia</div>
+<div class="log-entry">Black Goat moved Ghoul from Arabia to Europe</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Great Cthulhu FirstPlayer</div>
+<div class="log-entry">Crawling Chaos set play direction</div>
+<div class="log-entry">Great Cthulhu earned Submerge</div>
+<div class="log-entry">Crawling Chaos DoomDone</div>
+<div class="log-entry">Great Cthulhu spent 5 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Great Cthulhu DoomDone</div>
+<div class="log-entry">Black Goat DoomDone</div>
+<div class="log-entry">Yellow Sign DoomDone</div>
+<div class="log-entry">Crawling Chaos spent 10 Power to awaken Nyarlathotep in IndianOcean</div>
+<div class="log-entry">Crawling Chaos earned Emissary</div>
+<div class="log-entry">Great Cthulhu placed Starspawn in SouthPacific</div>
+<div class="log-entry">Black Goat captured cultist from YS in Europe</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign spent 10 Power to awaken Hastur in NorthAsia</div>
+<div class="log-entry">Yellow Sign earned ThirdEye</div>
+<div class="log-entry">Great Cthulhu placed Shoggoth in SouthPacific</div>
+<div class="log-entry">Black Goat captured cultist from YS in Europe</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign placed Undead in Europe</div>
+<div class="log-entry">Black Goat placed Ghoul in WestAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Yellow Sign earned HWINTBN</div>
+<div class="log-entry">Black Goat moved Ghoul from WestAfrica to Arabia</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat placed DarkYoung in WestAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos FirstPlayer</div>
+<div class="log-entry">Black Goat set play direction</div>
+<div class="log-entry">Black Goat DoomDone</div>
+<div class="log-entry">Yellow Sign DoomDone</div>
+<div class="log-entry">Crawling Chaos DoomDone</div>
+<div class="log-entry">Great Cthulhu spent 6 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Great Cthulhu DoomDone</div>
+<div class="log-entry">Black Goat placed DarkYoung in WestAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from IndianOcean to Arabia</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Great Cthulhu placed Starspawn in SouthPacific</div>
+<div class="log-entry">Black Goat placed Fungi in WestAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign moved Hastur from NorthAsia to Arabia</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from Arabia to NorthAsia</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Great Cthulhu placed DeepOne in NorthPacific</div>
+<div class="log-entry">Black Goat moved Ghoul from Arabia to NorthAsia</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Attack</div>
+<div class="log-entry">Yellow Sign AssignKill</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos captured cultist from YS in NorthAsia</div>
+<div class="log-entry">Crawling Chaos earned ThousandForms</div>
+<div class="log-entry">Black Goat moved Ghoul from NorthAsia to NorthPacific</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat earned Necrophagy</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Attack</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Yellow Sign RetreatUnit</div>
+<div class="log-entry">Yellow Sign RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from NorthAsia to WestAfrica</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Black Goat Attack</div>
+<div class="log-entry">Yellow Sign AssignKill</div>
+<div class="log-entry">Black Goat BattleDone</div>
+<div class="log-entry">Yellow Sign RetreatUnit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Recruit</div>
+<div class="log-entry">Crawling Chaos captured cultist from BG in WestAfrica</div>
+<div class="log-entry">Black Goat Attack</div>
+<div class="log-entry">Black Goat BattleDone</div>
+<div class="log-entry">Black Goat AssignPain</div>
+<div class="log-entry">Black Goat RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign moved Hastur from Arabia to EastAfrica</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Crawling Chaos Attack</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Crawling Chaos HarbingerPower</div>
+<div class="log-entry">Crawling Chaos HarbingerPower</div>
+<div class="log-entry">Yellow Sign RetreatUnit</div>
+<div class="log-entry">Yellow Sign RetreatUnit</div>
+<div class="log-entry">Black Goat moved Ghoul from EastAfrica to IndianOcean</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat earned Ghroth</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Crawling Chaos spent 10 Power to awaken Nyarlathotep in IndianOcean</div>
+<div class="log-entry">Black Goat moved Ghoul from EastAfrica to IndianOcean</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Crawling Chaos ThousandFormsMain</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from IndianOcean to NorthPacific</div>
+<div class="log-entry">Crawling Chaos set play direction</div>
+<div class="log-entry">Crawling Chaos DoomDone</div>
+<div class="log-entry">Yellow Sign DoomDone</div>
+<div class="log-entry">Black Goat DoomDone</div>
+<div class="log-entry">Great Cthulhu spent 7 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Great Cthulhu DoomDone</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in NorthPacific</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadDone</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat AwakenEliminateTwoCultists</div>
+<div class="log-entry">Black Goat earned BloodSacrifice</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Great Cthulhu placed DeepOne in SouthPacific</div>
+<div class="log-entry">Crawling Chaos Recruit</div>
+<div class="log-entry">Crawling Chaos earned Madness</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Black Goat Avatar</div>
+<div class="log-entry">Crawling Chaos AvatarReplacement</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Great Cthulhu Attack</div>
+<div class="log-entry">Crawling Chaos AssignKill</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Crawling Chaos RetreatOrder</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from IndianOcean to EastAfrica</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Yellow Sign moved Hastur from Arabia to EastAfrica</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Great Cthulhu moved Acolyte from SouthPacific to NorthPacific</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from EastAfrica to NorthPacific</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Yellow Sign earned Shriek</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in NorthPacific</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from NorthPacific to IndianOcean</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Yellow Sign moved Hastur from EastAfrica to IndianOcean</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from IndianOcean to Europe</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Yellow Sign Attack</div>
+<div class="log-entry">Yellow Sign AssignKill</div>
+<div class="log-entry">Yellow Sign AssignKill</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Black Goat BattleDone</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Crawling Chaos RetreatOrder</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from Europe to Arabia</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Crawling Chaos captured cultist from YS in Arabia</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Crawling Chaos Recruit</div>
+<div class="log-entry">Yellow Sign moved Undead from SouthAsia to NorthAsia</div>
+<div class="log-entry">Crawling Chaos ThousandFormsMain</div>
+<div class="log-entry">Crawling Chaos Recruit</div>
+<div class="log-entry">Crawling Chaos moved Acolyte from SouthAtlantic to Arabia</div>
+<div class="log-entry">Crawling Chaos set play direction</div>
+<div class="log-entry">Crawling Chaos earned SeekAndDestroy</div>
+<div class="log-entry">Crawling Chaos DoomDone</div>
+<div class="log-entry">Great Cthulhu spent 7 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Great Cthulhu DoomDone</div>
+<div class="log-entry">Black Goat BloodSacrifice</div>
+<div class="log-entry">Black Goat DoomDone</div>
+<div class="log-entry">Yellow Sign DoomDone</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from Arabia to NorthAsia</div>
+<div class="log-entry">Crawling Chaos moved Nightgaunt from WestAfrica to Arabia</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Great Cthulhu Recruit</div>
+<div class="log-entry">Black Goat Avatar</div>
+<div class="log-entry">Crawling Chaos AvatarReplacement</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadDone</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from NorthAsia to NorthPacific</div>
+<div class="log-entry">Crawling Chaos moved Nightgaunt from Europe to NorthAsia</div>
+<div class="log-entry">Crawling Chaos moved Acolyte from NorthAsia to ArcticOcean</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Black Goat captured cultist from CC in Arabia</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign moved Hastur from IndianOcean to NorthPacific</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from NorthPacific to SouthPacific</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Attack</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Black Goat Necrophagy</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Yellow Sign AssignPain</div>
+<div class="log-entry">Crawling Chaos RetreatOrder</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos RetreatUnit</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in SouthPacific</div>
+<div class="log-entry">Black Goat Avatar</div>
+<div class="log-entry">Crawling Chaos AvatarReplacement</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Recruit</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from SouthPacific to NorthAsia</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Black Goat Avatar</div>
+<div class="log-entry">Yellow Sign AvatarReplacement</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from NorthAsia to SouthPacific</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Black Goat captured cultist from YS in IndianOcean</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in SouthPacific</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign captured cultist from CC in ArcticOcean</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in SouthPacific</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in SouthPacific</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign DesecratePlace</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos captured cultist from GC in SouthPacific</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from SouthPacific to NorthAsia</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos ThousandFormsMain</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign moved Hastur from NorthPacific to NorthAtlantic</div>
+<div class="log-entry">Crawling Chaos moved Nyarlathotep from NorthAsia to NorthPacific</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Crawling Chaos captured cultist from YS in NorthPacific</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Black Goat set play direction</div>
+<div class="log-entry">Black Goat BloodSacrifice</div>
+<div class="log-entry">Black Goat DoomDone</div>
+<div class="log-entry">Great Cthulhu spent 8 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Great Cthulhu DoomDone</div>
+<div class="log-entry">Crawling Chaos DoomDone</div>
+<div class="log-entry">Yellow Sign DoomDone</div>
+<div class="log-entry">Black Goat moved DarkYoung from WestAfrica to EastAfrica</div>
+<div class="log-entry">Black Goat finished moving</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos Recruit</div>
+<div class="log-entry">Yellow Sign HWINTBN</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat captured cultist from YS in EastAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos Pay4PowerMain</div>
+<div class="log-entry">Crawling Chaos earned Invisibility</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign Shriek</div>
+<div class="log-entry">Yellow Sign ShriekFrom</div>
+<div class="log-entry">Yellow Sign ShriekFrom</div>
+<div class="log-entry">Yellow Sign ShriekFrom</div>
+<div class="log-entry">Yellow Sign ShriekFrom</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat built gate in EastAfrica</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos Pay6PowerMain</div>
+<div class="log-entry">Crawling Chaos passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign DesecrateMain</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat placed Fungi in IndianOcean</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos ThousandFormsMain</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos ThousandFormsAsk</div>
+<div class="log-entry">Crawling Chaos passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign moved Hastur from Europe to NorthAsia</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat Avatar</div>
+<div class="log-entry">Crawling Chaos AvatarReplacement</div>
+<div class="log-entry">Black Goat earned ThousandYoung</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Acolyte from NorthAsia to NorthAtlantic</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Crawling Chaos passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign Recruit</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat captured cultist from CC in SouthPacific</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos moved Acolyte from SouthPacific to ArcticOcean</div>
+<div class="log-entry">Crawling Chaos finished moving</div>
+<div class="log-entry">Crawling Chaos passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadDone</div>
+<div class="log-entry">Yellow Sign moved Hastur from NorthAsia to Arabia</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos placed HuntingHorror in NorthPacific</div>
+<div class="log-entry">Crawling Chaos passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign captured cultist from BG in Arabia</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat placed Fungi in SouthPacific</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Crawling Chaos placed HuntingHorror in NorthPacific</div>
+<div class="log-entry">Yellow Sign captured cultist from CC in Arabia</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat Avatar</div>
+<div class="log-entry">Yellow Sign AvatarReplacement</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign moved Acolyte from Europe to Arabia</div>
+<div class="log-entry">Yellow Sign finished moving</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat captured cultist from YS in NorthAsia</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign ScreamingDead</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadFollow</div>
+<div class="log-entry">Yellow Sign ScreamingDeadDone</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Black Goat passed and forfeited 0 Power</div>
+<div class="log-entry">Yellow Sign captured cultist from BG in IndianOcean</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat placed Fungi in NorthAsia</div>
+<div class="log-entry">Yellow Sign captured cultist from BG in IndianOcean</div>
+<div class="log-entry">Yellow Sign passed and forfeited 0 Power</div>
+<div class="log-entry">Black Goat Recruit</div>
+<div class="log-entry">Yellow Sign moved Hastur from Arabia to IndianOcean</div>
+<div class="log-entry">Black Goat set play direction</div>
+<div class="log-entry">Black Goat spent 8 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Black Goat BloodSacrifice</div>
+<div class="log-entry">Black Goat DoomDone</div>
+<div class="log-entry">Great Cthulhu spent 9 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Great Cthulhu DoomDone</div>
+<div class="log-entry">Yellow Sign spent 10 Power on Ritual of Annihilation and gained 1 Doom</div>
+<div class="log-entry">Yellow Sign DoomDone</div>
+
+Brain seat: GC
+Result: win
+Doom: 6
+Spellbooks: 1
+Action Phases: 7
+Score (0-1): 1.000
+Place: 1
+ALL_DOOM=GC=6 BG=1 YS=1

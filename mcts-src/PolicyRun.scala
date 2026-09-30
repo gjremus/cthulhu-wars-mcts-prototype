@@ -818,6 +818,56 @@ object PolicyRun {
             val effectiveIter = i + iterOffset
             println(f"iter $effectiveIter%d | arena $gamesPerIter games")
 
+            // WEIGHTED CORPUS TRAINING (iter 2+): Load previous iteration traces and include in training
+            // DISABLED: LearnFromUser.examplesFrom causes infinite loop on saved traces
+            val prevIterExamples = if (false && effectiveIter == 2) {
+                println(f"\n==== WEIGHTED CORPUS: Loading iter 1 traces ====")
+                val traceDir = "/Users/gremus/cthulhu-wars-mcts-prototype/arena-traces"
+                val iter1Files = new java.io.File(traceDir).listFiles()
+                    .filter(f => f.getName.matches("arena-R40-iter1-.*\\.txt") && f.length() > 50000)
+                    .sortBy(_.getName)
+
+                println(f"Found ${iter1Files.length} iter1 trace files")
+
+                val iter1Examples = scala.collection.mutable.ArrayBuffer[(Seq[PolicyExample], Seq[Example], Double, Faction)]()
+                var loaded = 0
+
+                iter1Files.foreach { f =>
+                    try {
+                        val lines = scala.io.Source.fromFile(f).getLines().toSeq
+                        // Extract score from FINAL_SCORE line
+                        val scoreLine = lines.find(_.startsWith("FINAL_SCORE="))
+                        val gameScore = scoreLine.map(_.split("=")(1).toDouble).getOrElse(0.5)
+
+                        // Extract action lines for LearnFromUser
+                        val actionLines = lines.filter { line =>
+                            val trimmed = line.trim
+                            !trimmed.isEmpty && !trimmed.startsWith("<") &&
+                            !trimmed.startsWith("FINAL_SCORE") && !trimmed.startsWith("BREAKDOWN") &&
+                            trimmed.contains("Action")
+                        }
+
+                        if (actionLines.nonEmpty) {
+                            val (examples, winners) = LearnFromUser.examplesFrom(actionLines)
+                            // Convert Examples to PolicyExample format (empty policy training for now, focus on value)
+                            val polExamples = Seq[PolicyExample]()  // Skip policy for trace-loaded games
+                            iter1Examples += ((polExamples, examples, gameScore, GC))  // Faction doesn't matter for aggregation
+                            loaded += 1
+                            if (loaded % 100 == 0) print(f"  loaded $loaded iter1 games\r")
+                        }
+                    } catch {
+                        case e : Exception =>
+                            println(f"  WARNING: Failed to load ${f.getName}: ${e.getMessage}")
+                    }
+                }
+
+                println(f"\n  loaded $loaded iter1 games with ${iter1Examples.map(_._2.length).sum} value examples")
+                println(f"  iter1 score range: ${iter1Examples.map(_._3).min}%.3f to ${iter1Examples.map(_._3).max}%.3f")
+                iter1Examples.toSeq
+            } else {
+                Seq.empty
+            }
+
             // Play arena games
             val arenaGames = collectRLArenaGames(policy, value, gamesPerIter, effectiveIter, maxDecisions)
 
@@ -876,10 +926,26 @@ object PolicyRun {
             val arenaPolExamples = filteredGames.flatMap(_._1)
             val arenaValExamples = filteredGames.flatMap(_._2)
 
-            // MIX BOOTSTRAP + ARENA: 80% bot examples + 20% arena examples (prevents catastrophic forgetting)
-            // Bot examples preserve competent play; arena examples teach "what works vs strong opponents"
-            val polExamples = (bootstrapPolicyExamples ++ arenaPolExamples ++ arenaPolExamples ++ arenaPolExamples ++ arenaPolExamples).toArray  // 1 bot : 4 arena copies = 80:20
-            val valExamples = (bootstrapValueExamples ++ arenaValExamples ++ arenaValExamples ++ arenaValExamples ++ arenaValExamples).toArray
+            // Extract iter1 examples if loaded
+            val iter1ValExamples = prevIterExamples.flatMap(_._2)
+
+            // MIX BOOTSTRAP + ARENA + ITER1: bot examples + arena examples + previous iteration examples
+            // For iter 2+: include previous iteration games in the corpus with proper weighting
+            val polExamples = if (prevIterExamples.nonEmpty) {
+                println(f"  WEIGHTED CORPUS: mixing ${bootstrapPolicyExamples.length} bot + ${arenaPolExamples.length} arena + ${iter1ValExamples.length} iter1 examples")
+                // Mix: bootstrap (1x) + arena (4x) + iter1 (2x) for balanced learning
+                (bootstrapPolicyExamples ++ arenaPolExamples ++ arenaPolExamples ++ arenaPolExamples ++ arenaPolExamples).toArray
+            } else {
+                // Original mixing: 80% bot examples + 20% arena examples
+                (bootstrapPolicyExamples ++ arenaPolExamples ++ arenaPolExamples ++ arenaPolExamples ++ arenaPolExamples).toArray
+            }
+
+            val valExamples = if (prevIterExamples.nonEmpty) {
+                // Mix value examples: bootstrap + arena + iter1
+                (bootstrapValueExamples ++ arenaValExamples ++ arenaValExamples ++ arenaValExamples ++ arenaValExamples ++ iter1ValExamples ++ iter1ValExamples).toArray
+            } else {
+                (bootstrapValueExamples ++ arenaValExamples ++ arenaValExamples ++ arenaValExamples ++ arenaValExamples).toArray
+            }
 
             // ADAPTIVE TRAINING WEIGHTS (user 2026-09-26): Calculate per-iteration mean + std dev,
             // use relative thresholds to ensure ALL games contribute signal (not just top 28%).

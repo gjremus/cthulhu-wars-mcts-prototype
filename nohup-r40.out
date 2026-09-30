@@ -1,0 +1,42 @@
+=========================================
+Starting PolicyRun with TRACE SAVING
+=========================================
+Run tag:      R40
+Trace dir:    /Users/gremus/cthulhu-wars-mcts-prototype/arena-traces
+Log file:     /tmp/sp_R40_trace.log
+Args:         iterarena 0 0 256 true 0.02 640 5 100 1600
+
+CRITICAL: Traces WILL be saved to disk
+=========================================
+
+DEBUG SCRIPT: $@ = [iterarena 0 0 256 true 0.02 640 5 100 1600]
+DEBUG SCRIPT: Full command: sbt "runMain cws.PolicyRun iterarena 0 0 256 true 0.02 640 5 100 1600"
+[info] welcome to sbt 1.12.5 (Homebrew Java 25.0.2)
+[info] loading project definition from /Users/gremus/cthulhu-wars-mcts-prototype/build/project
+[info] loading settings for project build from build.sbt...
+[info] set current project to CW MCTS Prototype (in build file:/Users/gremus/cthulhu-wars-mcts-prototype/build/)
+[info] running cws.PolicyRun iterarena
+DEBUG RAW ARGS: iterarena
+DEBUG PARSED: mode=iterarena a=
+DEBUG ARGS: nGames=200 epochs=6 hidden=64 parallel=false lr=0.02 sims=320 perSeat=8
+=== Path 1b — POLICY HEAD (mode=iterarena) ===
+state dim=777, action dim=128, hidden=64
+bot games=200, epochs=6, lr=0.02, parallel=false (cores=8)
+seating: GC/BG/YS/CC (base-4, Earth 3.5, no neutrals/options)
+
+✓ CW_SAVE_TRACES is set: /Users/gremus/cthulhu-wars-mcts-prototype/arena-traces
+
+========== STARTING RUN R40 ==========
+========== ITERATIVE ARENA TRAINING ==========
+Target: 100 arena iterations of 20 games (sims=320, maxDecisions=4000)
+
+Checkpoint incompatible - will bootstrap
+
+Checkpoint incompatible
+
+-- Starting from iter 1, skipping iter 0 baseline --
+iter 1 | arena 20 games
+
+Run R40 completed
+Traces saved to: /Users/gremus/cthulhu-wars-mcts-prototype/arena-traces
+Log saved to: /tmp/sp_R40_trace.log

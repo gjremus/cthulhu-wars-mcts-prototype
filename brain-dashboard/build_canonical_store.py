@@ -83,25 +83,31 @@ def parse_trace_file(trace_file):
 
         # Parse doom from ALL_DOOM= line (old format) or Doom: line (new format)
         doom = 0
+        placement = None  # Will calculate from ALL_DOOM
+        all_doom_scores = {}  # Store all players' doom for placement calc
         all_doom_match = re.search(r'ALL_DOOM=(.+)', content)
         if all_doom_match:
             doom_str = all_doom_match.group(1).strip()
 
+            # Parse ALL players' doom scores for placement calculation
+            for pair in doom_str.split():
+                if '=' in pair:
+                    faction, d = pair.split('=')
+                    all_doom_scores[faction] = int(d)
+
             # For ARENA: find brain's faction doom
             if is_arena and brain_faction:
-                for pair in doom_str.split():
-                    if '=' in pair:
-                        faction, d = pair.split('=')
-                        if faction == brain_faction:
-                            doom = int(d)
-                            break
+                doom = all_doom_scores.get(brain_faction, 0)
+
+                # Calculate placement: rank by doom DESC (higher doom = better placement)
+                sorted_dooms = sorted(all_doom_scores.values(), reverse=True)
+                if doom in sorted_dooms:
+                    placement = sorted_dooms.index(doom) + 1  # 1-based ranking
             else:
                 # For SELFPLAY: first doom value is brain's doom
-                for pair in doom_str.split():
-                    if '=' in pair:
-                        faction, d = pair.split('=')
-                        doom = int(d)
-                        break
+                if all_doom_scores:
+                    first_faction = list(all_doom_scores.keys())[0]
+                    doom = all_doom_scores[first_faction]
         else:
             # Try new summary format: "Doom: 7"
             doom_match = re.search(r'Doom:\s*(\d+)', content)
@@ -177,9 +183,16 @@ def parse_trace_file(trace_file):
             if kill_reason_match:
                 kill_ap = int(kill_reason_match.group(1))
 
+        # Check for corresponding replay HTML file
+        replay_html = None
+        replay_path = trace_file.parent / f"replay-{stem}.html"
+        if replay_path.exists():
+            replay_html = str(replay_path)
+
         return {
             "filename": stem,
             "filepath": str(trace_file),
+            "replay_html": replay_html,  # Path to full HTML replay (null if not generated yet)
             "run": run,
             "era": era,
             "iter": iter_num,
@@ -191,6 +204,7 @@ def parse_trace_file(trace_file):
             "result": result,
             "game_length": game_length,
             "kill_ap": kill_ap,
+            "placement": placement,  # Added placement calculation
             "timestamp": int(file_time)
         }
 
