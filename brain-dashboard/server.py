@@ -180,6 +180,7 @@ def get_current_run_status():
         total_games = 20
         current_iter = 0
         run_mode = "unknown"  # "arena", "selfplay", or "unknown"
+        avg_game_time_seconds = 0
 
         # Parse actual iteration from command line args (more reliable than log labels)
         # cmd_iter extraction removed - for iterarena mode, iteration comes from checkpoint load,
@@ -236,10 +237,43 @@ def get_current_run_status():
                         current_game = int(game_progress_match.group(1))
                         total_games = int(game_progress_match.group(2))
 
-                # Parse iteration from arena line
+                # Parse iteration from arena line OR determine from trace files
                 iter_match = re.search(r'iter (\d+)', arena_line)
                 if iter_match:
                     current_iter = int(iter_match.group(1))
+
+                # OVERRIDE: Check actual trace files to get TRUE current iteration
+                # The log may say "iter 1" but we might be on iter 3 after resuming
+                try:
+                    trace_dir = Path("/Users/gremus/cthulhu-wars-mcts-prototype/arena-traces")
+                    if run_tag and trace_dir.exists():
+                        # Extract run tag without prefixes
+                        clean_tag = run_tag.replace("sp_", "").replace("policyrun_", "")
+                        # Find latest trace file matching this run
+                        pattern = f"arena-*{clean_tag}*-iter*.txt"
+                        traces = list(trace_dir.glob(pattern))
+                        if traces:
+                            # Get max iteration number from trace filenames
+                            max_iter = 0
+                            for trace in traces:
+                                iter_match = re.search(r'iter(\d+)', trace.name)
+                                if iter_match:
+                                    max_iter = max(max_iter, int(iter_match.group(1)))
+                            if max_iter > current_iter:
+                                current_iter = max_iter
+                except Exception as e:
+                    pass  # Fall back to log-based iteration
+
+                # Calculate average game time from recent game completion lines
+                game_time_lines = [l for l in lines_after if re.search(r'\((\d+)s\)', l)]
+                if game_time_lines:
+                    times = []
+                    for line in game_time_lines[-20:]:  # Last 20 games
+                        time_match = re.search(r'\((\d+)s\)', line)
+                        if time_match:
+                            times.append(int(time_match.group(1)))
+                    if times:
+                        avg_game_time_seconds = sum(times) / len(times)
             else:
                 # Evaluation arena mode - use canonical store
                 run_mode = "arena"
