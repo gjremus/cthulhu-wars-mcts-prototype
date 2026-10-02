@@ -384,9 +384,23 @@ object PolicyRun {
         // Load early termination thresholds
         val earlyTermThresholds = EarlyTermination.loadThresholds()
 
-        // Per-faction game counters for sequential numbering
+        // Per-faction game counters for sequential numbering - resume from existing traces
         val factionGameNum = scala.collection.mutable.Map[Faction, Int]()
-        seats.foreach { seat => factionGameNum(seat) = 0 }
+        traceDir match {
+            case Some(dir) =>
+                // Count existing trace files to resume numbering
+                val traceFiles = new java.io.File(dir).listFiles()
+                if (traceFiles != null) {
+                    seats.foreach { seat =>
+                        val pattern = s"arena-$runTag-iter$iterNum-${seat.short.toLowerCase}-game".r
+                        val count = traceFiles.count(f => pattern.findFirstIn(f.getName).isDefined)
+                        factionGameNum(seat) = count
+                        if (count > 0) println(f"  Resuming ${seat.short} from game ${count + 1}")
+                    }
+                }
+            case None =>
+                seats.foreach { seat => factionGameNum(seat) = 0 }
+        }
 
         def one(i : Int) : (Seq[PolicyExample], Seq[Example], Double, Faction) = {
             val t0 = System.nanoTime()
@@ -800,7 +814,7 @@ object PolicyRun {
 
         // --- ITERATIVE ARENA LOOP -------------------------------------------
         var bestScore = if (warmStarted) Checkpoint.savedScore.getOrElse(0.0) else winRate0
-        var bestGameScore = if (warmStarted) Checkpoint.savedScore.getOrElse(0.0) else maxGameScore0
+        var bestGameScore = if (warmStarted) Checkpoint.savedBestGame.getOrElse(0.0) else maxGameScore0
 
         // R39 QUALITY FILTERING: Track median score per faction for filtering
         val medianPerFaction = scala.collection.mutable.Map[Faction, Double](
