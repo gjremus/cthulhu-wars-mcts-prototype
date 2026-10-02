@@ -1,98 +1,77 @@
 #!/usr/bin/env python3
-"""
-Generate static dashboard snapshot with data baked in.
-"""
+"""Generate static HTML with ALL canonical data embedded."""
+
 import json
-import urllib.request
+import re
 from pathlib import Path
 
-# Fetch all data from local APIs
-print("Fetching data from local dashboard...")
-with urllib.request.urlopen('http://localhost:8765/api/status') as f:
-    status = json.loads(f.read().decode())
-with urllib.request.urlopen('http://localhost:8765/api/games') as f:
-    games = json.loads(f.read().decode())
+# Paths
+DASHBOARD_DIR = Path("/Users/gremus/cthulhu-wars-mcts-prototype/brain-dashboard")
+CANONICAL = DASHBOARD_DIR / "canonical_games.json"
+SERVER_PY = DASHBOARD_DIR / "server.py"
+OUTPUT = DASHBOARD_DIR / "export" / "dashboard-static.html"
 
-# Read template
-template_path = Path(__file__).parent / "dashboard-static.html"
-html = template_path.read_text()
+# Load canonical data
+print(f"Loading {CANONICAL}...")
+with open(CANONICAL, 'r') as f:
+    data = json.load(f)
+print(f"  {len(data.get('games', []))} games")
+print(f"  {len(data.get('performanceHistory', []))} perf history entries")
 
-# Replace title
-html = html.replace('<title>Brain Training Dashboard</title>',
-                    '<title>Brain Training Dashboard (Static Export)</title>')
+# Build status data from latest performance history
+status_data = {
+    "running": False,
+    "run_tag": "R40",
+    "run_mode": "arena",
+    "disk_free": "N/A",
+    "disk_available_gb": 0
+}
 
-# REMOVE DANGEROUS CONTROL SECTION
-# Remove the "Run Control" tab from navigation
-html = html.replace('<button class="tab" onclick="showTab(\'control\')">Run Control</button>', '')
+if data.get('performanceHistory'):
+    latest = data['performanceHistory'][0]
+    status_data.update({
+        "current_iter": latest['iter'],
+        "current_game": latest['total_games'],
+        "total_games": latest['total_games'],
+        "arena_wins": latest.get('wins', 0),
+        "arena_total": latest['total_games'],
+        "arena_win_rate": latest.get('wins', 0) / latest['total_games'] if latest['total_games'] > 0 else 0,
+        "avg_doom": latest['avg_doom'],
+        "avg_spellbooks": latest['avg_spellbooks'],
+        "avg_aps": latest['avg_length'],
+        "best_score": latest['avg_score'],
+        "best_run_iter": f"{latest['run']} I{latest['iter']}"
+    })
 
-# Remove the entire control section div
-import re
-control_pattern = r'<div id="control"[^>]*>.*?(?=<div id="(?:games|corpus|weights|progress|status)")'
-html = re.sub(control_pattern, '', html, flags=re.DOTALL)
+data['status'] = status_data
 
-# Stub out dangerous control functions to prevent accidental calls
-dangerous_functions = [
-    ('async function stopRun()', 'async function stopRun() { console.log("Control disabled in static export"); }'),
-    ('async function saveCheckpoint()', 'async function saveCheckpoint() { console.log("Control disabled in static export"); }'),
-    ('function startRun()', 'function startRun() { console.log("Control disabled in static export"); }'),
-    ('function showSaveModal()', 'function showSaveModal() { console.log("Control disabled in static export"); }'),
-]
-for old, new in dangerous_functions:
-    if old in html:
-        # Find the function and replace its entire body
-        func_start = html.find(old)
-        if func_start != -1:
-            func_end = html.find('}', func_start)
-            # Find the matching closing brace (handle nested braces)
-            brace_count = 0
-            i = html.find('{', func_start)
-            while i < len(html):
-                if html[i] == '{':
-                    brace_count += 1
-                elif html[i] == '}':
-                    brace_count -= 1
-                    if brace_count == 0:
-                        func_end = i + 1
-                        break
-                i += 1
-            html = html[:func_start] + new + html[func_end:]
+# Extract HTML from server.py
+print(f"Extracting HTML from {SERVER_PY}...")
+server_code = SERVER_PY.read_text()
+match = re.search(r"return '''(<!DOCTYPE html>.*?)'''", server_code, re.DOTALL)
+if not match:
+    raise ValueError("Could not find HTML template")
+html = match.group(1)
 
-# Inject status data as JavaScript
-status_js = f"""
-<script>
-// BAKED DATA - DO NOT CALL APIS
-const STATIC_STATUS = {json.dumps(status, indent=2)};
-const STATIC_GAMES = {json.dumps(games if isinstance(games, list) else games.get('games', []), indent=2)};
-
-// Override fetch to return baked data
-const originalFetch = window.fetch;
+# Inject data before </body>
+injection = f'''<script>
+window.STATIC_DATA = {json.dumps(data, separators=(',',':'))};
 window.fetch = function(url) {{
-    if (url.includes('/api/status')) {{
-        return Promise.resolve({{
-            ok: true,
-            json: () => Promise.resolve(STATIC_STATUS)
-        }});
-    }}
-    if (url.includes('/api/games')) {{
-        return Promise.resolve({{
-            ok: true,
-            json: () => Promise.resolve(STATIC_GAMES)
-        }});
-    }}
-    // For trace files, use original fetch
-    return originalFetch.apply(this, arguments);
+  if (url.includes('/api/status')) return Promise.resolve({{ok:true,json:()=>Promise.resolve(window.STATIC_DATA.status||{{}})}});
+  if (url.includes('/api/canonical')) return Promise.resolve({{ok:true,json:()=>Promise.resolve(window.STATIC_DATA)}});
+  if (url.includes('/api/performance-history')) return Promise.resolve({{ok:true,json:()=>Promise.resolve(window.STATIC_DATA.performanceHistory||[])}});
+  if (url.includes('/api/games')) return Promise.resolve({{ok:true,json:()=>Promise.resolve({{games:window.STATIC_DATA.games||[]}})}});
+  if (url.includes('/api/progress')) return Promise.resolve({{ok:true,json:()=>Promise.resolve({{selfplay:window.STATIC_DATA.games.filter(g=>g.type==='selfplay'),arena:window.STATIC_DATA.games.filter(g=>g.type==='arena')}})}});
+  return Promise.reject(new Error('Static snapshot'));
 }};
 </script>
-"""
+'''
+html = html.replace('</body>', injection + '</body>')
 
-# Inject before </head>
-html = html.replace('</head>', status_js + '</head>')
+# Write
+OUTPUT.parent.mkdir(exist_ok=True)
+OUTPUT.write_text(html)
 
-# Write output
-output_path = Path(__file__).parent / "export" / "index.html"
-output_path.write_text(html)
-
-print(f"Generated static snapshot:")
-print(f"  Status: iter {status.get('current_iter')}, game {status.get('current_game')}/{status.get('total_games')}")
-print(f"  Games: {len(games if isinstance(games, list) else games.get('games', []))} games")
-print(f"  Output: {output_path}")
+size_mb = OUTPUT.stat().st_size / 1024 / 1024
+print(f"\n✓ {OUTPUT}")
+print(f"  {size_mb:.1f} MB")

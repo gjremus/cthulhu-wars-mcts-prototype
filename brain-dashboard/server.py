@@ -2201,10 +2201,6 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             # Serve replay files
             replay_filename = path[9:]  # Strip "/replays/" prefix
             replay_path = TRACES_DIR / replay_filename
-            print(f"[DEBUG] Replay request: {path}", flush=True)
-            print(f"[DEBUG] Replay filename: {replay_filename}", flush=True)
-            print(f"[DEBUG] Replay path: {replay_path}", flush=True)
-            print(f"[DEBUG] Exists: {replay_path.exists()}", flush=True)
             if replay_path.exists():
                 try:
                     self.send_response(200)
@@ -2212,13 +2208,10 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                     self.send_header("Access-Control-Allow-Origin", "*")
                     self.end_headers()
                     self.wfile.write(replay_path.read_bytes())
-                    print(f"[DEBUG] Served replay: {replay_path}", flush=True)
                 except Exception as e:
-                    print(f"[DEBUG] Error serving replay: {e}", flush=True)
-                    self.send_error(500)
+                    self.send_error(500, f"Error serving replay: {e}")
             else:
-                print(f"[DEBUG] Replay not found: {replay_path}", flush=True)
-                self.send_error(404)
+                self.send_error(404, f"Replay not found: {replay_filename}")
         elif path.startswith("/images/"):
             # Serve faction glyph images
             img_path = IMAGE_DIR / path[8:]
