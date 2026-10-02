@@ -100,8 +100,8 @@ def get_current_run_status():
     except Exception as e:
         print(f"Error calculating disk space: {e}", flush=True)
 
-    # Find most recent sp_R*.log
-    log_files = list(Path("/tmp").glob("sp_R*.log"))
+    # Find most recent policyrun log (both sp_R*.log and policyrun*.log patterns)
+    log_files = list(Path("/tmp").glob("sp_R*.log")) + list(Path("/tmp").glob("policyrun*.log"))
     if not log_files:
         return {"running": False, "message": "No run found", "disk_free": disk_free}
 
