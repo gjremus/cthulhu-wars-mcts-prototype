@@ -245,15 +245,23 @@ def get_current_run_status():
                 # OVERRIDE: Check actual trace files to get TRUE current iteration
                 # The log may say "iter 1" but we might be on iter 3 after resuming
                 try:
+                    # First try: extract iteration from run tag itself (e.g., R40_iter3_STAGE2 -> 3)
+                    if run_tag:
+                        clean_tag = run_tag.replace("sp_", "").replace("policyrun_", "")
+                        iter_match = re.search(r'iter(\d+)', clean_tag, re.IGNORECASE)
+                        if iter_match:
+                            tag_iter = int(iter_match.group(1))
+                            if tag_iter > current_iter:
+                                current_iter = tag_iter
+
+                    # Second try: check trace files as fallback
                     trace_dir = Path("/Users/gremus/cthulhu-wars-mcts-prototype/arena-traces")
                     if run_tag and trace_dir.exists():
-                        # Extract run tag without prefixes
                         clean_tag = run_tag.replace("sp_", "").replace("policyrun_", "")
-                        # Find latest trace file matching this run
-                        pattern = f"arena-*{clean_tag}*-iter*.txt"
-                        traces = list(trace_dir.glob(pattern))
+                        # Try case-insensitive pattern matching
+                        pattern_lower = clean_tag.lower().replace("stage", "stage")
+                        traces = list(trace_dir.glob(f"arena-*{pattern_lower}*.txt"))
                         if traces:
-                            # Get max iteration number from trace filenames
                             max_iter = 0
                             for trace in traces:
                                 iter_match = re.search(r'iter(\d+)', trace.name)
