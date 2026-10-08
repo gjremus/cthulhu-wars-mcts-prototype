@@ -2927,7 +2927,7 @@ def get_html():
                         <td style="padding:8px;text-align:right;">${avgScore}</td>
                         <td style="padding:8px;">${row.type || '-'}</td>
                         <td style="padding:8px;text-align:right;">${row.wins}</td>
-                        <td style="padding:8px;text-align:right;">${row.total}</td>
+                        <td style="padding:8px;text-align:right;">${row.total_games}</td>
                         <td style="padding:8px;text-align:right;">${winRate}</td>
                         <td style="padding:8px;text-align:right;">${bestScore}</td>
                         <td style="padding:8px;">${timestamp}</td>
