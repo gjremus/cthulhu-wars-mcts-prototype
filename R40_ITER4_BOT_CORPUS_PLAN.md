@@ -5,12 +5,12 @@
 
 ### Q1: Should it be 25k per faction or 25k total?
 
-**Answer: 10k PER faction (base-4) = 40k total games**
+**Answer: 10k PER faction (ALL factions with bots) = 110k total games**
 
-**Revised recommendation:**
-- 10,000 bot games per faction: GC, BG, YS, CC
-- **Total: 40,000 bot games**
-- Focus on base-4 factions only (not all 11)
+**Revised recommendation (per user clarification):**
+- 10,000 bot games per faction: GC, BG, YS, CC, OW, WW, AN, SL, TS, FB, DS
+- **Total: 110,000 bot games**
+- Include ALL factions with working bots (11 total)
 
 **Why not 25k total?**
 - Too thin: only 6,250 games per faction
@@ -21,26 +21,25 @@
 - Generation: 17 days continuous
 - 10k per faction is still **25x larger than current arena corpus** (40k vs 1.6k)
 
-**Why not all 11 factions?**
-- Would require 110k-275k games
-- Storage: 13-32 GB
-- Generation: 19-47 days
-- Current stage focuses on base-4 mastery
+**Why 10k instead of 25k per faction?**
+- 25k × 11 = 275k games, 31.6 GB storage
+- Generation: 47 days serial, or 12 days with 4-core parallel
+- 10k provides substantial depth while keeping it manageable
 
 ### Q2: How much hard drive space?
 
-**Answer: 4.6 GB for 40k games**
+**Answer: 12.65 GB for 110k games**
 
 **Verified calculation:**
 - Current arena-traces: 2.3 GB for ~20,000 games
 - Average per game: **115 KB** (verified from actual files)
-- 40,000 games × 115 KB = **4.6 GB**
+- 110,000 games × 115 KB = **12.65 GB**
 
 **Alternate scenarios:**
-- 25k per faction (100k total): 11.5 GB
+- Base-4 only (40k games): 4.6 GB
 - 25k per ALL 11 factions (275k total): 31.6 GB
 
-**Disk space check:** 4.6 GB is manageable on modern systems.
+**Disk space check:** 12.65 GB is manageable on modern systems.
 
 ---
 
@@ -48,20 +47,26 @@
 
 ### PROS:
 
-1. **25x larger training corpus**
+1. **69x larger training corpus**
    - Current: 1,600 arena games
-   - Proposed: 40,000 bot games + 1,600 arena games
+   - Proposed: 110,000 bot games + 1,600 arena games
    - Addresses data scarcity (biggest RL weakness)
 
-2. **Bots encode proven strategies**
+2. **All faction strategies included**
+   - 11 factions: GC, BG, YS, CC, OW, WW, AN, SL, TS, FB, DS
+   - 330 unique 4-player matchup combinations
+   - Brain learns expansion faction tactics
+
+3. **Bots encode proven strategies**
    - Gate control patterns
    - Combat tactics
    - Power/doom optimization
    - Brain hasn't discovered these through exploration alone
 
-3. **Fast generation**
+4. **Parallelizable generation**
    - Bots play 6x faster than MCTS (10-15 sec vs 60 sec per game)
-   - 7 days continuous (can parallelize 4-way → 2 days)
+   - 21 days with 4-core parallelization
+   - Can run in background, doesn't block iter 4
 
 4. **Winner + loser learning**
    - Train on winning positions (what to do)
@@ -173,16 +178,16 @@ val combinedBatch = arenaBatch ++ botBatch
 trainPolicyValueHeads(combinedBatch)
 ```
 
-**Effective training ratio (at 3x arena weight):**
-- Arena: 1,600 games × 3.0 = 4,800 weight-units
-- Bot corpus: ~30,000 filtered games × 1.0 = 30,000 weight-units
-- **Ratio: 86% bot, 14% arena**
+**Effective training ratio (at 5x arena weight):**
+- Arena: 1,600 games × 5.0 = 8,000 weight-units
+- Bot corpus: ~33,000 filtered games (30% of 110k meet Stage 3) × 1.0 = 33,000 weight-units
+- **Ratio: 80% bot, 20% arena**
 
 **Alternative ratios:**
-- 5x arena weight: 79% bot, 21% arena
-- 10x arena weight: 63% bot, 37% arena
+- 10x arena weight: 67% bot, 33% arena
+- 15x arena weight: 55% bot, 45% arena
 
-**Recommendation:** Start with 5x arena weight for balanced learning.
+**Recommendation:** Start with 10x arena weight given larger bot corpus.
 
 ---
 
@@ -210,7 +215,7 @@ object BotBattle extends App {
 }
 ```
 
-### Step 2: Generate Bot Corpus (7 days, parallelizable)
+### Step 2: Generate Bot Corpus (21 days with 4-core parallel)
 
 ```bash
 cd /Users/gremus/cthulhu-wars-mcts-prototype/build
@@ -218,21 +223,32 @@ cd /Users/gremus/cthulhu-wars-mcts-prototype/build
 # Create corpus directory
 mkdir -p ../bot-corpus-R40
 
-# Generate 10k games per faction (can run all 4 in parallel)
+# BATCH 1: Base-4 factions (7 days with 4 cores)
 export CW_SAVE_TRACES=1
-
 nohup sbt "runMain cws.BotBattle GC 10000" > /tmp/bot_gc.log 2>&1 &
 nohup sbt "runMain cws.BotBattle BG 10000" > /tmp/bot_bg.log 2>&1 &
 nohup sbt "runMain cws.BotBattle YS 10000" > /tmp/bot_ys.log 2>&1 &
 nohup sbt "runMain cws.BotBattle CC 10000" > /tmp/bot_cc.log 2>&1 &
 
+# Wait for batch 1 to complete, then BATCH 2: Expansions 1-4 (7 days)
+nohup sbt "runMain cws.BotBattle OW 10000" > /tmp/bot_ow.log 2>&1 &
+nohup sbt "runMain cws.BotBattle WW 10000" > /tmp/bot_ww.log 2>&1 &
+nohup sbt "runMain cws.BotBattle AN 10000" > /tmp/bot_an.log 2>&1 &
+nohup sbt "runMain cws.BotBattle SL 10000" > /tmp/bot_sl.log 2>&1 &
+
+# Wait for batch 2 to complete, then BATCH 3: Recent factions (7 days)
+nohup sbt "runMain cws.BotBattle TS 10000" > /tmp/bot_ts.log 2>&1 &
+nohup sbt "runMain cws.BotBattle FB 10000" > /tmp/bot_fb.log 2>&1 &
+nohup sbt "runMain cws.BotBattle DS 10000" > /tmp/bot_ds.log 2>&1 &
+
 # Monitor progress
-tail -f /tmp/bot_gc.log
+tail -f /tmp/bot_*.log
 ```
 
 **Timeline:** 
-- Serial (1 core): 7 days
-- Parallel (4 cores): 2 days
+- Serial (1 core): 77 days
+- Parallel (4 cores, 3 batches): 21 days
+- Parallel (11 cores): 7 days
 
 ### Step 3: Filter Corpus (after generation)
 
@@ -327,7 +343,7 @@ export CW_RUNTAG=R40_iter4_stage3
 # Run arena + bot corpus training
 nohup sbt "runMain cws.PolicyRun iterarena 0 0 256 false 0.02 1280 5 100 400 \
   --bot-corpus ../bot-corpus-R40-filtered \
-  --arena-weight 5.0 \
+  --arena-weight 10.0 \
   --bot-weight 1.0" \
   > /tmp/policyrun_R40_iter4_STAGE3_sims1280.log 2>&1 &
 
@@ -367,15 +383,21 @@ If iter 4 shows bot-like weaknesses:
 
 **Now → Day 2:**
 - ✓ Complete iter 3 (1,600 games @ sims=640) - IN PROGRESS
-- ▶ Start bot corpus generation (background, 40k games)
+- ▶ Start bot corpus generation Batch 1 (GC/BG/YS/CC, 40k games)
 
 **Day 2 → Day 3:**
 - Train on iter 3 data (epochs 1-12)
-- Bot corpus generation continues
+- Bot corpus Batch 1 continues
 
 **Day 3 → Day 5:**
 - Run iter 4 arena (400 games @ sims=1280)
-- Bot corpus generation completes (~Day 4)
+- Bot corpus Batch 1 continues (~Day 9)
+
+**Day 9 → Day 16:**
+- Bot corpus Batch 2 (OW/WW/AN/SL)
+
+**Day 16 → Day 23:**
+- Bot corpus Batch 3 (TS/FB/DS)
 
 **Day 5:**
 - **Decision point:**
@@ -395,18 +417,20 @@ If iter 4 shows bot-like weaknesses:
 ## Recommendation Summary
 
 **DO THIS:**
-1. **Generate 10k games per base-4 faction** (40k total, 4.6 GB)
-2. **Filter to Stage 3+ threshold** (3 SBs + 12 doom)
-3. **Weight arena 5x higher** than bot corpus
-4. **Run iter 4 as planned** (400 games @ sims=1280) while bot corpus generates
-5. **Train on combined corpus** if ready; otherwise defer to iter 5
+1. **Generate 10k games per ALL 11 factions** (110k total, 12.65 GB)
+2. **Run in 3 batches** with 4-core parallelization (21 days total)
+3. **Filter to Stage 3+ threshold** (3 SBs + 12 doom, expect ~33k games)
+4. **Weight arena 10x higher** than bot corpus (33% arena / 67% bot by weight)
+5. **Run iter 4 as planned** (400 games @ sims=1280) while bot corpus generates
+6. **Train on combined corpus** when ready (likely iter 5 or later)
 
 **WHY:**
-- 25x larger training corpus addresses data scarcity
+- 69x larger training corpus addresses data scarcity
+- All 11 faction strategies included (330 matchup combinations)
 - Bots provide strategic foundation (like AlphaGo's human games)
 - Arena games drive innovation beyond bot level
-- Manageable storage and generation time
-- No risk: If it fails, iter 5 returns to arena-only
+- Manageable storage (12.65 GB) and generation time (21 days)
+- No risk: If it fails, return to arena-only
 
 **METRICS TO WATCH:**
 - Spellbook acquisition (target: > 2.10)
