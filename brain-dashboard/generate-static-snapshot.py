@@ -18,13 +18,36 @@ with open(CANONICAL, 'r') as f:
 print(f"  {len(data.get('games', []))} games")
 print(f"  {len(data.get('performanceHistory', []))} perf history entries")
 
+# Read phase, run_id, progress, details, and eta from local brain-status.json
+phase = "-"
+run_id = "Run 1"
+progress = ""
+details = ""
+eta = None
+try:
+    brain_status_file = DASHBOARD_DIR / "brain-status.json"
+    if brain_status_file.exists():
+        with open(brain_status_file, 'r') as f:
+            brain_status = json.load(f)
+            phase = brain_status.get('phase', '-')
+            run_id = brain_status.get('run_id', 'Run 1')
+            progress = brain_status.get('progress', '')
+            details = brain_status.get('details', '')
+            eta = brain_status.get('eta')
+except Exception as e:
+    print(f"Warning: Could not read brain-status.json: {e}")
+
 # Build status data from latest performance history
 status_data = {
     "running": False,
-    "run_tag": "R40",
+    "run_tag": run_id,
     "run_mode": "arena",
     "disk_free": "N/A",
-    "disk_available_gb": 0
+    "disk_available_gb": 0,
+    "phase": phase,
+    "progress": progress,
+    "details": details,
+    "eta": eta
 }
 
 if data.get('performanceHistory'):
@@ -56,8 +79,22 @@ html = match.group(1)
 # Inject data before </body>
 injection = f'''<script>
 window.STATIC_DATA = {json.dumps(data, separators=(',',':'))};
+window._originalFetch = window.fetch;
 window.fetch = function(url) {{
-  if (url.includes('/api/status')) return Promise.resolve({{ok:true,json:()=>Promise.resolve(window.STATIC_DATA.status||{{}})}});
+  // Use REAL brain-status.json for current run status
+  if (url.includes('/api/status')) {{
+    return window._originalFetch('/brainadmin/brain-status.json')
+      .then(res => res.json())
+      .then(brainStatus => {{
+        // Merge brain status with static data
+        const status = {{ ...window.STATIC_DATA.status, ...brainStatus }};
+        return {{ ok: true, json: () => Promise.resolve(status) }};
+      }})
+      .catch(() => {{
+        // Fallback to static data if fetch fails
+        return {{ ok: true, json: () => Promise.resolve(window.STATIC_DATA.status || {{}}) }};
+      }});
+  }}
   if (url.includes('/api/canonical')) return Promise.resolve({{ok:true,json:()=>Promise.resolve(window.STATIC_DATA)}});
   if (url.includes('/api/performance-history')) return Promise.resolve({{ok:true,json:()=>Promise.resolve(window.STATIC_DATA.performanceHistory||[])}});
   if (url.includes('/api/games')) return Promise.resolve({{ok:true,json:()=>Promise.resolve({{games:window.STATIC_DATA.games||[]}})}});

@@ -178,6 +178,12 @@ object Checkpoint {
         if (!metaFile.exists) None
         else metaLine.split("\\s+").find(_.startsWith("score=")).map(_.stripPrefix("score=").toDouble)
 
+    /** The best game score recorded in the on-disk checkpoint's meta, or None. Used to seed
+     *  the best-game comparison on warm-start. */
+    def savedBestGame : Option[Double] =
+        if (!metaFile.exists) None
+        else metaLine.split("\\s+").find(_.startsWith("bestgame=")).map(_.stripPrefix("bestgame=").toDouble)
+
     // ---- read ----------------------------------------------------------------
 
     /** Tokenize everything AFTER the first `skipLines` lines into doubles. */

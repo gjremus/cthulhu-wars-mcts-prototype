@@ -670,9 +670,21 @@ def get_current_run_status():
             print(f"Error calculating current run metrics: {e}", flush=True)
             pass
 
+        # Read phase from brain-status.json
+        phase = "-"
+        try:
+            brain_status_file = Path("/opt/cwo/brain-status.json")
+            if brain_status_file.exists():
+                with open(brain_status_file, 'r') as f:
+                    brain_status = json.load(f)
+                    phase = brain_status.get('phase', '-')
+        except Exception as e:
+            print(f"Error reading brain-status.json: {e}", flush=True)
+
         return {
             "running": running,
             "run_tag": run_tag,
+            "phase": phase,
             "run_mode": run_mode,
             "current_iter": current_iter,
             "current_game": current_game,
@@ -2239,6 +2251,19 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             run = query.get('run', [''])[0]
             iteration = int(query.get('iteration', ['0'])[0]) if query.get('iteration') else 0
             self.send_json(get_faction_breakdown(run, iteration))
+        elif path == "/api/corpus-stats":
+            # Return training corpus statistics for R41
+            corpus_stats_file = Path(__file__).parent / 'corpus_stats.json'
+            if not corpus_stats_file.exists():
+                default_stats = {
+                    "bot_traces": {"count": 0, "target": 200000, "percent": 0, "eta": "Unknown"},
+                    "user_wins": {"total": 0, "by_faction": {}},
+                    "factions": {}
+                }
+                self.send_json(default_stats)
+            else:
+                with open(corpus_stats_file, 'r') as f:
+                    self.send_json(json.load(f))
         elif path.startswith("/replays/"):
             # Serve replay files
             replay_filename = path[9:]  # Strip "/replays/" prefix
@@ -2424,6 +2449,7 @@ def get_html():
         <button class="tab" onclick="showTab('games')">Game Browser</button>
         <button class="tab" onclick="showTab('weights')">Reward Weights</button>
         <button class="tab" onclick="showTab('progress')">Progress Charts</button>
+        <button class="tab" onclick="showTab('corpus')">Training Corpus</button>
     </div>
 
     <div id="status" class="content active">
@@ -2434,8 +2460,16 @@ def get_html():
                 <div class="stat-value" id="run-tag">-</div>
             </div>
             <div class="stat">
+                <div class="stat-label">Phase</div>
+                <div class="stat-value" id="current-phase">-</div>
+            </div>
+            <div class="stat">
                 <div class="stat-label">Progress</div>
                 <div class="stat-value" id="progress-status">-</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Last Updated</div>
+                <div class="stat-value" id="last-updated" style="font-size: 14px;">-</div>
             </div>
             <div class="stat">
                 <div class="stat-label" id="phase-elapsed-label">Phase Elapsed</div>
@@ -2740,6 +2774,78 @@ def get_html():
         </div>
     </div>
 
+    <!-- Training Corpus Tab - R41 TchoTcho Leng Brain -->
+    <div id="corpus" class="content">
+        <div class="card">
+            <h3>R41 TchoTcho Leng Brain - Training Corpus</h3>
+            <p style="background-color: #2a2a3e; padding: 15px; border-left: 4px solid #4CAF50; margin-bottom: 20px;">
+                <strong>Purpose:</strong> Train brain to play as <strong>TchoTcho Leng</strong> using transfer learning from base faction bot games + heavily weighted TT-Leng user wins. <strong>No TT-Leng bot required.</strong>
+            </p>
+        </div>
+
+        <!-- Bot Games Section -->
+        <div class="card">
+            <h3>Bot Game Traces (Base Factions)</h3>
+            <p style="color: #888; margin-bottom: 15px;">Strategy patterns from GC, CC, BG, YS, SL, WW, OW, AN, TS, FB, DS</p>
+            <div style="font-size: 3em; font-weight: bold; color: #4CAF50;" id="corpus-bot-count">
+                Loading...
+            </div>
+            <div style="font-size: 1.2em; margin-top: 10px;">
+                <span id="corpus-bot-progress">0%</span> of 200,000
+            </div>
+            <div style="margin-top: 10px; color: #888;">
+                ETA: <span id="corpus-eta">Calculating...</span>
+            </div>
+            <div style="margin-top: 15px; padding: 10px; background-color: #2a2a3e; border-radius: 4px;">
+                <strong>Training Weight:</strong> 1x (baseline patterns)
+            </div>
+        </div>
+
+        <!-- User Wins Section -->
+        <div class="card">
+            <h3>User-Submitted TT-Leng Wins</h3>
+            <p style="color: #888; margin-bottom: 15px;">High-quality TT-Leng winning games from user play</p>
+            <div style="font-size: 2em; font-weight: bold; color: #2196F3;" id="corpus-user-total">
+                0
+            </div>
+            <div style="margin-top: 15px; padding: 10px; background-color: #2a2a3e; border-radius: 4px;">
+                <strong>Training Weight:</strong> 100x (heavily weighted for TT-Leng specific strategies)
+            </div>
+            <div style="margin-top: 20px;">
+                <h4>Per-Faction Breakdown</h4>
+                <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                    <thead>
+                        <tr style="background-color: #2a2a3e;">
+                            <th style="padding: 10px; text-align: left;">Faction</th>
+                            <th style="padding: 10px; text-align: center;" colspan="11" id="corpus-faction-headers">
+                                Loading...
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 10px; font-weight: bold;">Wins</td>
+                            <td style="padding: 10px; text-align: center;" colspan="11" id="corpus-faction-counts">
+                                ...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Submission Instructions</h3>
+            <p>To submit a TT-Leng win from the admin console:</p>
+            <ol style="line-height: 1.8;">
+                <li>Go to admin console → Games section</li>
+                <li>Find a completed TT-Leng win</li>
+                <li>Click <strong>"Submit Trace"</strong> button (left of "mark broken")</li>
+                <li>Trace is automatically processed every 2 hours</li>
+            </ol>
+        </div>
+    </div>
+
     <script>
         let currentWeights = {};
 
@@ -2795,6 +2901,10 @@ def get_html():
                 console.log('Loading progress...');
                 loadProgress();
             }
+            if (name === 'corpus') {
+                console.log('Loading corpus stats...');
+                loadCorpusStats();
+            }
         }
 
         async function updateStatus() {
@@ -2806,10 +2916,13 @@ def get_html():
                 indicator.className = 'status-indicator ' + (data.running ? 'running' : 'stopped');
 
                 document.getElementById('run-tag').textContent = data.run_tag || '-';
+                document.getElementById('current-phase').textContent = data.phase || '-';
 
-                // Progress: show bootstrap or iteration progress
+                // Progress: prefer live brain-status.json progress field, fall back to calculated
                 let progressText = '-';
-                if (data.bootstrap_phase) {
+                if (data.progress) {
+                    progressText = data.progress;
+                } else if (data.bootstrap_phase) {
                     const phaseName = data.bootstrap_phase_name === 'value' ? 'Value epoch' : 'Policy epoch';
                     progressText = `${phaseName} ${data.bootstrap_epoch}/${data.bootstrap_total_epochs}`;
                 } else if (data.current_iter > 0) {
@@ -2830,6 +2943,19 @@ def get_html():
                 }
                 document.getElementById('progress-status').textContent = progressText;
 
+                // Last updated timestamp
+                if (data.last_updated) {
+                    const dt = new Date(data.last_updated);
+                    const formatted = dt.toLocaleString('en-US', {
+                        month: 'short', day: 'numeric',
+                        hour: 'numeric', minute: '2-digit',
+                        hour12: true
+                    });
+                    document.getElementById('last-updated').textContent = formatted;
+                } else {
+                    document.getElementById('last-updated').textContent = '-';
+                }
+
                 // Phase elapsed (with dynamic label)
                 const phaseLabel = data.phase_label || 'Phase';
                 document.getElementById('phase-elapsed-label').textContent = `${phaseLabel} Elapsed`;
@@ -2843,8 +2969,8 @@ def get_html():
                 const claudeStorage = data.claude_storage_gb !== undefined ? data.claude_storage_gb + ' GB' : '-';
                 document.getElementById('claude-storage').textContent = claudeStorage;
 
-                // Current ETA (epoch or current iteration)
-                document.getElementById('current-eta').textContent = data.iter_eta_human || '-';
+                // Current ETA (prefer brain-status eta for corpus, fallback to iter_eta_human for training)
+                document.getElementById('current-eta').textContent = data.eta || data.iter_eta_human || '-';
 
                 // 20-Iter Milestone ETA
                 document.getElementById('milestone-eta').textContent = data.run_eta_human || '-';
@@ -4163,6 +4289,42 @@ def get_html():
             });
         }
 
+        async function loadCorpusStats() {
+            try {
+                const response = await fetch('/api/corpus-stats');
+                const data = await response.json();
+
+                // Update bot traces
+                document.getElementById('corpus-bot-count').textContent = data.bot_traces.count.toLocaleString();
+                document.getElementById('corpus-bot-progress').textContent = data.bot_traces.percent.toFixed(1) + '%';
+                document.getElementById('corpus-eta').textContent = data.bot_traces.eta;
+
+                // Update user wins total
+                document.getElementById('corpus-user-total').textContent = data.user_wins.total;
+
+                // Build faction table
+                const factions = data.factions;
+                const userWins = data.user_wins.by_faction;
+
+                let headers = '';
+                let counts = '';
+
+                for (const [code, info] of Object.entries(factions)) {
+                    headers += `<td style="padding: 10px; text-align: center; font-size: 1.5em;">${info.glyph}</td>`;
+                    const wins = userWins[code] || 0;
+                    counts += `<td style="padding: 10px; text-align: center; font-size: 1.2em;">${wins}</td>`;
+                }
+
+                document.getElementById('corpus-faction-headers').innerHTML = headers;
+                document.getElementById('corpus-faction-counts').innerHTML = counts;
+
+            } catch (err) {
+                console.error('Failed to load corpus stats:', err);
+                document.getElementById('corpus-bot-count').textContent = 'Error';
+                document.getElementById('corpus-user-total').textContent = 'Error';
+            }
+        }
+
         function refreshActiveTab() {
             // Refresh data for the currently active tab
             const activeContent = document.querySelector('.content.active');
@@ -4180,6 +4342,8 @@ def get_html():
                 loadIters();
             } else if (tabId === 'progress') {
                 loadProgress();
+            } else if (tabId === 'corpus') {
+                loadCorpusStats();
             }
         }
 

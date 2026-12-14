@@ -4,7 +4,7 @@
 
 set -e
 
-cd "$(dirname "$0")/engine-copy/sim"
+cd "/Users/gremus/cthulhu-wars-mcts-prototype/build"
 
 TEST_GAMES=1000
 OUTPUT_DIR="../../bot-corpus-test"

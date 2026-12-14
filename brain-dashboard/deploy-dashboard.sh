@@ -14,10 +14,11 @@ echo "🧠 Deploying brain dashboard..."
 # Generate latest static HTML
 cd "$LOCAL_DASH"
 python3 export-static.py
+python3 generate-static-snapshot.py
 echo "✓ Generated static dashboard"
 
-# Upload dashboard HTML
-scp -i "$SSH_KEY" -C "$LOCAL_DASH/dashboard-static.html" "$HOST:/opt/cwo/brainadmin/index.html"
+# Upload dashboard HTML (from export directory)
+scp -i "$SSH_KEY" -C "$LOCAL_DASH/export/dashboard-static.html" "$HOST:/opt/cwo/brainadmin/index.html"
 echo "✓ Uploaded dashboard HTML"
 
 # Upload trace files if they exist

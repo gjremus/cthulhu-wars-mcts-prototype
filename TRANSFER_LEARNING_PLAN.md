@@ -30,11 +30,24 @@ Train brain to play factions with **NO hand-coded bot** (TT/BB/FBE/DC) by transf
 - Filter to Stage 3+: ~33k games (3 SBs + 12 doom)
 - **Training weight: 1x**
 
-### User Wins: ~12 games
-- High-quality TT wins
+### User Wins: 7 games (FOUND)
+**TT-Leng (2 games):**
+- Game 480: 3p win (1470 actions, 6 SBs vs YS=5, SL=4)
+- Game 791: 4p win (1846 actions, 6 SBs in 4-way tie)
+
+**TT-Tsang (3 games):**
+- Game 486: 1221 actions, 6 SBs
+- Game 489: 1841 actions, 6 SBs
+- Game 707: 1194 actions, 6 SBs
+
+**TT-Sarkomand (2 games):**
+- Game 483: 1183 actions, 6 SBs
+- Game 512: 2021 actions, 6 SBs
+
+- High-quality human gameplay
 - Tier 1 training data
-- Shows faction-specific tactics
 - **Training weight: 100x**
+- **Status:** Exported to bot-corpus-R41/user-wins/
 
 ### Arena Games: 1,600 games (from iter 3)
 - Brain vs bots (base-4 factions)
@@ -42,11 +55,14 @@ Train brain to play factions with **NO hand-coded bot** (TT/BB/FBE/DC) by transf
 - **Training weight: 10x**
 
 ### Effective Training Ratio
-- Bot corpus: ~33k games × 1x = 33,000 weight-units (66%)
-- Arena games: 1,600 × 10x = 16,000 weight-units (32%)
-- User wins: 12 × 100x = 1,200 weight-units (2%)
+- Bot corpus: ~33k games × 1x = 33,000 weight-units (97.1%)
+- Arena games: 1,600 × 10x = 16,000 weight-units (2.8%)
+- User wins: 7 × 100x = 700 weight-units (0.1%)
 
 **Total: ~50k weight-units**
+
+**NOTE:** Found 7 TT wins across all 3 tribes (Leng=2, Tsang=3, Sarkomand=2).
+All 7 games included for training - tribes share 3 spellbooks so strategy overlap is high.
 
 ## Why This Might Work
 

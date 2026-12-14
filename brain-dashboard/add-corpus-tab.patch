@@ -1,0 +1,166 @@
+*** DASHBOARD UPDATES FOR R41 TRAINING CORPUS ***
+
+This file contains all additions needed for server.py. Apply manually by inserting at the specified line numbers.
+
+====================
+ADDITION 1: Tab Button (after line 2426)
+====================
+INSERT AFTER:
+        <button class="tab" onclick="showTab('progress')">Progress Charts</button>
+
+ADD THIS LINE:
+        <button class="tab" onclick="showTab('corpus')">Training Corpus</button>
+
+====================
+ADDITION 2: Tab Content (before line 2743, before <script>)
+====================
+INSERT BEFORE:
+    <script>
+
+ADD THESE LINES:
+    <!-- Training Corpus Tab -->
+    <div id="corpus" class="content">
+        <div class="card">
+            <h3>R41 TchoTcho Leng Brain - Training Corpus</h3>
+            <p style="background-color: #2a2a3e; padding: 15px; border-left: 4px solid #4CAF50; margin-bottom: 20px;">
+                <strong>Purpose:</strong> Train brain to play as <strong>TchoTcho Leng</strong> using transfer learning from base faction bot games + heavily weighted TT-Leng user wins. No TT-Leng bot needed.
+            </p>
+        </div>
+
+        <!-- Bot Games Section -->
+        <div class="card">
+            <h3>Bot Game Traces (Base Factions)</h3>
+            <p style="color: #888; margin-bottom: 15px;">Strategy patterns from GC, CC, BG, YS, SL, WW, OW, AN, TS, FB, DS</p>
+            <div style="font-size: 3em; font-weight: bold; color: #4CAF50;" id="corpus-bot-count">
+                Loading...
+            </div>
+            <div style="font-size: 1.2em; margin-top: 10px;">
+                <span id="corpus-bot-progress">0%</span> of 200,000
+            </div>
+            <div style="margin-top: 10px; color: #888;">
+                ETA: <span id="corpus-eta">Calculating...</span>
+            </div>
+            <div style="margin-top: 15px; padding: 10px; background-color: #2a2a3e; border-radius: 4px;">
+                <strong>Training Weight:</strong> 1x (baseline patterns)
+            </div>
+        </div>
+
+        <!-- User Wins Section -->
+        <div class="card">
+            <h3>User-Submitted TT-Leng Wins</h3>
+            <p style="color: #888; margin-bottom: 15px;">High-quality TT-Leng winning games from user play</p>
+            <div style="font-size: 2em; font-weight: bold; color: #2196F3;" id="corpus-user-total">
+                0
+            </div>
+            <div style="margin-top: 15px; padding: 10px; background-color: #2a2a3e; border-radius: 4px;">
+                <strong>Training Weight:</strong> 100x (heavily weighted for TT-Leng specific strategies)
+            </div>
+            <div style="margin-top: 20px;">
+                <h4>Per-Faction Breakdown</h4>
+                <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                    <thead>
+                        <tr style="background-color: #2a2a3e;">
+                            <th style="padding: 10px; text-align: left;">Faction</th>
+                            <th style="padding: 10px; text-align: center;" id="corpus-faction-headers">
+                                Loading...
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 10px; font-weight: bold;">Wins</td>
+                            <td style="padding: 10px; text-align: center;" id="corpus-faction-counts">
+                                ...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Submission Instructions</h3>
+            <p>To submit a TT-Leng win from the admin console:</p>
+            <ol style="line-height: 1.8;">
+                <li>Go to admin console → Games section</li>
+                <li>Find a completed TT-Leng win</li>
+                <li>Click <strong>"Submit Trace"</strong> button (left of "mark broken")</li>
+                <li>Trace is automatically processed every 2 hours</li>
+            </ol>
+        </div>
+    </div>
+
+====================
+ADDITION 3: API Endpoint (add in Python code section, around line 1000-1200 where other @app.route definitions are)
+====================
+SEARCH FOR OTHER @app.route DEFINITIONS AND ADD THIS ONE:
+
+@app.route('/api/corpus-stats')
+def api_corpus_stats():
+    """Return training corpus statistics for R41."""
+    corpus_stats_file = Path(__file__).parent / 'corpus_stats.json'
+
+    if not corpus_stats_file.exists():
+        return json.dumps({
+            "bot_traces": {"count": 0, "target": 200000, "percent": 0, "eta": "Unknown"},
+            "user_wins": {"total": 0, "by_faction": {}},
+            "factions": {}
+        })
+
+    with open(corpus_stats_file, 'r') as f:
+        return f.read(), 200, {'Content-Type': 'application/json'}
+
+====================
+ADDITION 4: JavaScript Function (add inside <script> tag, around line 2750-2800)
+====================
+SEARCH FOR: function loadProgress() or similar functions
+ADD THIS FUNCTION:
+
+async function loadCorpusStats() {
+    try {
+        const response = await fetch('/api/corpus-stats');
+        const data = await response.json();
+
+        // Update bot traces
+        document.getElementById('corpus-bot-count').textContent = data.bot_traces.count.toLocaleString();
+        document.getElementById('corpus-bot-progress').textContent = data.bot_traces.percent.toFixed(1) + '%';
+        document.getElementById('corpus-eta').textContent = data.bot_traces.eta;
+
+        // Update user wins total
+        document.getElementById('corpus-user-total').textContent = data.user_wins.total;
+
+        // Build faction table
+        const factions = data.factions;
+        const userWins = data.user_wins.by_faction;
+
+        let headers = '';
+        let counts = '';
+
+        for (const [code, info] of Object.entries(factions)) {
+            headers += `<td style="padding: 10px; text-align: center; font-size: 1.5em;">${info.glyph}</td>`;
+            const wins = userWins[code] || 0;
+            counts += `<td style="padding: 10px; text-align: center; font-size: 1.2em;">${wins}</td>`;
+        }
+
+        document.getElementById('corpus-faction-headers').innerHTML = headers;
+        document.getElementById('corpus-faction-counts').innerHTML = counts;
+
+    } catch (err) {
+        console.error('Failed to load corpus stats:', err);
+        document.getElementById('corpus-bot-count').textContent = 'Error';
+        document.getElementById('corpus-user-total').textContent = 'Error';
+    }
+}
+
+====================
+ADDITION 5: Call loadCorpusStats on page load (add to existing DOMContentLoaded or init function)
+====================
+SEARCH FOR: document.addEventListener('DOMContentLoaded' OR window.onload OR init()
+ADD THIS LINE:
+        loadCorpusStats();
+
+====================
+END OF PATCH FILE
+====================
+
+APPLY ALL FIVE ADDITIONS TO server.py IN THE ORDER LISTED ABOVE.
