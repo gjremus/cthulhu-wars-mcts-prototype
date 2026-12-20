@@ -48,6 +48,21 @@ would create games nobody played. So each game is replayed on its own version in
 With both fixed, 907 replays to the end: a finished game (DS won, TT 3rd with 5 spellbooks).
 It had been excluded as a "partial replay".
 
+### Out-of-turn moves count too
+A move the current menu doesn't offer can be an out-of-turn move by another faction, like
+sacrificing a High Priest or revealing Elder Signs during someone else's turn. The client
+offers these from `Game.extraActions`, not from the menu. The replay checks the acting
+faction's out-of-turn moves (on a copy of the game, because opening those sub-menus changes
+the menu the engine returns to). If the move is there, the replay records it as that
+faction's decision. Two more matching rules:
+- The same move recorded with `OutOfTurnReturn` matches the menu's version (`PreMainAction(TT)`).
+- The client's "retreat all to X" shortcut is labelled as "retreat this unit to X". The
+  engine's move list only offers the unit-by-unit form, so that is what the brain will see.
+
+This added 87 TT policy examples (2,895 to 2,982 across all games), and every replay ends
+the same as before. The TT moves still not matched are Commands toggles (UI automation, not
+strategy) and about 50 scattered battle and menu cases. `CW_OUT_OF_TURN=0` turns this off.
+
 ## What's here
 
 | Path | What |
@@ -77,16 +92,16 @@ policy data. That is the main source of extra data here.
 
 | Tier | Rule | value_weight | policy_weight | Games | TT policy examples |
 |---|---|---|---|---|---|
-| `win` | TT is among the winners | 10 | 1.0 | 480, 486, 489, 707, 791, 797, 1006, 1014, 1018, 1057, 1059 | 1279 |
-| `strong_loss` | all 6 spellbooks **and** 2nd or within 5 doom of the top | 4 | 0.5 | 512, 918, 950 | 463 |
-| `suboptimal_loss` | all 6 but further back, **or** 5 spellbooks and 2nd | 2 | 0.2 | 540, 1039 | 232 |
+| `win` | TT is among the winners | 10 | 1.0 | 480, 486, 489, 707, 791, 797, 1006, 1014, 1018, 1057, 1059 | 1328 |
+| `strong_loss` | all 6 spellbooks **and** 2nd or within 5 doom of the top | 4 | 0.5 | 512, 918, 950 | 476 |
+| `suboptimal_loss` | all 6 but further back, **or** 5 spellbooks and 2nd | 2 | 0.2 | 540, 1039 | 242 |
 | `poor_loss` | ≤5 spellbooks and off the pace | 1 | 0 | 907, 1003 | – (value only) |
-| `unfinished_long` | human TT, ≥1000 actions replayed, no game over | 0 | 0.3 | 483, 545, 662, 953 | 416 |
+| `unfinished_long` | human TT, ≥1000 actions replayed, no game over | 0 | 0.3 | 483, 545, 662, 953 | 426 |
 | `opening` | human TT, shorter abandoned game | 0 | 0.2 | 471–474, 477, 485, 491, 497, 539, 544, 547, 656, 665, 706, 914, 958 | 325 |
 | `excluded` | TT played by the built-in bot (`TT:Normal`), or no TT move recorded | – | – | 492, 494, 500, 501, 502, 534, 596, 923, 934; 992, 993 | – |
 
-In total: 38 games, 9,496 value examples from the 17 finished games, and 2,715 TT policy
-examples with a nonzero weight. That is 741 more policy examples than the finished games alone provide.
+In total: 38 games, 9,496 value examples from the 17 finished games, and 2,797 TT policy
+examples with a nonzero weight. That is 751 more policy examples than the finished games alone provide.
 Policy weights are applied per game at training time from `manifest.tsv`
 (`--weights`), so a game can be re-tiered by editing the manifest without re-extracting.
 534 and 596 were `unfinished_long` before. TT was the bot in both (the human played FBE),
@@ -113,8 +128,8 @@ CW_KIND_SLOTS=160 java -cp ... cws.PolicyRun traintrace checkpoints/Run1_humanca
     <epochs> <hidden> <lr> --focus TT --weights tt-corpus/manifest.tsv
 ```
 `build/run1-iter0.sh` runs both steps for Stage B (`--human-cache DIR` reuses the caches).
-Test run, cold start, 3 epochs: 38 games, 8,946/550 value and 2,418/297 policy examples
-(train/holdout), 120 action kinds in the vocabulary and none overflowing.
+Test run, cold start: 38 games, 8,954/551 value and 2,491/306 policy examples
+(train/holdout), 122 action kinds in the vocabulary and none overflowing.
 
 Do **not** point `traintrace` at `tt-corpus/` directly any more. That replays the logs on
 today's engine, which gives the wrong games (above).

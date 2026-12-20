@@ -217,7 +217,53 @@ object GameLog {
     }
 
     private def sameAction(a : Action, b : Action, ser : Serialize) : Boolean =
-        (a eq b) || a == b || ser.write(a) == ser.write(b)
+        (a eq b) || a == b || { val (x, y) = (ser.write(a), ser.write(b)); x == y || sameUpToReturn(x, y) }
+
+    /** The client records an out-of-turn move with `OutOfTurnReturn` as its continuation; the
+     *  same move offered in the actor's own menu carries that menu (`PreMainAction(TT)`,
+     *  `DoomAction(TT)`). Same decision: compare without the last argument then. */
+    private def sameUpToReturn(x : String, y : String) : Boolean =
+        (x.endsWith("OutOfTurnReturn)") || y.endsWith("OutOfTurnReturn)")) && dropLastArg(x) == dropLastArg(y)
+
+    private def dropLastArg(s : String) : String = {
+        var depth = 0; var cut = -1; var k = 0
+        while (k < s.length) { s.charAt(k) match { case '(' | '[' => depth += 1 case ')' | ']' => depth -= 1 case ',' if depth == 1 => cut = k case _ => }; k += 1 }
+        if (cut < 0) s else s.substring(0, cut)
+    }
+
+    private def indexIn(choices : $[Action], a : Action, ser : Serialize) : Int = {
+        val exact = choices.indexWhere(x => sameAction(x.unwrap, a, ser) || sameAction(x, a, ser))
+        if (exact >= 0) exact
+        else {
+            // The client's "Retreat all pained units to R" shortcut is hidden from the exploded
+            // menu (Explode keeps only the More option "Retreat separately" when one exists), so
+            // a policy is only ever offered "retreat this unit to R". Same decision: label it so.
+            val w = ser.write(a)
+            if (!w.startsWith("RetreatAllAction(")) -1
+            else {
+                val dest = w.substring(dropLastArg(w).length).stripPrefix(",").stripSuffix(")").trim
+                choices.indexWhere { x => val s = ser.write(x.unwrap); s.startsWith("RetreatUnitAction(") && s.endsWith(", " + dest + ")") }
+            }
+        }
+    }
+
+    /** Learn from out-of-turn moves (CW_OUT_OF_TURN=0 turns it off). */
+    val OutOfTurnMoves : Boolean = sys.env.get("CW_OUT_OF_TURN").forall(_ != "0")
+    @volatile var outOfTurnMatched = 0L
+    /** Out-of-turn UI bookkeeping, not game decisions. */
+    private val NotStrategic = Set("SetPlayerNameAction", "PlayerNameMainAction", "PlayerNameEditAction",
+                                   "CommandsMainAction", "CommandsAddAction", "CommandsRemoveAction")
+
+    /** The out-of-turn moves `f` has right now, exploded to leaves. Explored on a CLONE: the
+     *  engine remembers the last menu shown (Game.currentAsk) to return to after an out-of-turn
+     *  move, and opening these sub-menus on the real game would overwrite it. */
+    def outOfTurnChoices(g : Game, cont : Continue, f : Faction, outOfTurn : Boolean, recorded : Action, ser : Serialize) : Option[$[Action]] =
+        try {
+            val (cg, _) = Cloning.copy(g, cont)
+            val extra = cg.extraActions(f, outOfTurn, true)
+            if (extra.isEmpty) None
+            else boundedExplode(cg, extra, ExplodeBudget).filter(_.exists(x => sameAction(x.unwrap, recorded, ser) || sameAction(x, recorded, ser)))
+        } catch { case _ : Throwable => None }
 
     /** Replay `actions` on a fresh game for `setup`. `onDecision` is called BEFORE the
      *  recorded move is performed at each genuine decision. Stops at the first action
@@ -245,25 +291,45 @@ object GameLog {
         while (i < actions.size && error.isEmpty) {
             try {
                 val a = ser.parseAction(actions(i).replace("&gt;", ">").replace("&lt;", "<"))
+                val actor : Option[Faction] = a match { case fa : FactionAction => Option(fa.self) case _ => None }
                 var c = cont
-                // unwrap transparent continues to see whose decision this is
+                // unwrap transparent continues to see whose decision this is; in a simultaneous
+                // MultiAsk take the ask of the faction that made the recorded move
                 var guard = 0
                 while (c != null && guard < 50 && (c match { case DelayedContinue(_, _) | MultiAsk(_) => true case _ => false })) {
-                    c = c match { case DelayedContinue(_, inner) => inner case MultiAsk(asks) => asks.head case x => x }
+                    c = c match {
+                        case DelayedContinue(_, inner) => inner
+                        case MultiAsk(asks) => asks.find { case Ask(f, _) => actor.contains(f) case _ => false }.getOrElse(asks.head)
+                        case x => x
+                    }
                     guard += 1
                 }
-                c match {
+                val asked : Option[(Faction, $[Action], Int)] = c match {
                     case Ask(faction, raw) if raw.num > 1 =>
                         val choices = leaves(g, raw, a, ser)
-                        if (choices.num > 1) {
-                            val idx = choices.indexWhere(x => sameAction(x.unwrap, a, ser) || sameAction(x, a, ser))
-                            decisions += 1
-                            if (idx >= 0) matched += 1
-                            else if (DebugUnmatched) println(s"UNMATCHED $i ${faction.short}: ${actions(i).take(90)}  | options: ${choices.take(6).map(x => ser.write(x.unwrap).take(45)).mkString("; ")}${if (choices.num > 6) " ..." else ""}")
-                            else if (strict) { error = Some(s"illegal move at $i: ${actions(i).take(80)}") }
-                            if (error.isEmpty) onDecision(new DecisionPoint(g, faction, choices, idx, i))
-                        }
-                    case _ =>
+                        if (choices.num > 1) Some((faction, choices, indexIn(choices, a, ser))) else None
+                    case _ => None
+                }
+                // A move the pending ask does not offer may be an OUT-OF-TURN move by the faction
+                // that made it (sacrifice a High Priest, reveal Elder Signs, Dragon Ascending...),
+                // which the client offers from Game.extraActions rather than from the ask.
+                val oot : Option[(Faction, $[Action], Int)] =
+                    if (asked.exists(_._3 >= 0)) None
+                    else actor.filter(f => OutOfTurnMoves && !NotStrategic(a.getClass.getSimpleName)).flatMap { f =>
+                        val outOfTurn = !asked.exists(_._1 == f)
+                        outOfTurnChoices(g, cont, f, outOfTurn, a, ser).map { ch =>
+                            // offered with the in-turn alternatives when it is the actor's own ask
+                            val all = asked.filter(_._1 == f).map(_._2).getOrElse($[Action]()) ++ ch
+                            (f, all, indexIn(all, a, ser))
+                        }.filter(_._3 >= 0)
+                    }
+                oot.orElse(asked).foreach { case (faction, choices, idx) =>
+                    decisions += 1
+                    if (idx >= 0) matched += 1
+                    if (oot.isDefined) outOfTurnMatched += 1
+                    else if (idx < 0 && DebugUnmatched) println(s"UNMATCHED $i ${faction.short}: ${actions(i).take(90)}  | options: ${choices.take(6).map(x => ser.write(x.unwrap).take(45)).mkString("; ")}${if (choices.num > 6) " ..." else ""}")
+                    if (idx < 0 && strict) { error = Some(s"illegal move at $i: ${actions(i).take(80)}") }
+                    if (error.isEmpty) onDecision(new DecisionPoint(g, faction, choices, idx, i))
                 }
                 if (error.isEmpty) {
                     cont = g.perform(a)._2
