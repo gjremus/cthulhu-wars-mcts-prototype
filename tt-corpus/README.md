@@ -1,47 +1,98 @@
 # Tcho-Tcho (TT) training corpus
 
 Built 2026-12-20 from **every game on the CWO server** (643 games). 61 games include
-Tcho-Tcho. October's search found 32 of them.
+Tcho-Tcho, 49 of them with recorded moves. October's search found 32 of them.
 
-Every TT game was **replayed through the game engine at the version it was played on**
-to get the real final result: doom, spellbooks, the winner and TT's place. Nothing comes
-from guessing at the logs. All 22 games in `games/` replay to the end, and were checked
-again after player names were removed.
+**Every one of the 49 games is used unless TT was played by the built-in bot.** Each game is
+replayed **on the engine version it was played on**, and the training examples are taken
+from that replay (`tools/era-extract.sh`). 47 of the 49 replay to their last action. 485
+and 934 lose only the final action, and 545 replays 1205 of 2691 actions.
+
+## Why each game needs its own engine version
+
+The engine does not check that a recorded action is legal (`Game.perform` just runs it).
+So an old log run on today's engine often finishes without an error, but it is no longer
+the same game. Comparing state fingerprints after every action (doom, power, elder signs,
+spellbooks, gates and every unit's position) against each game's own engine version:
+
+| Rule change since the game was played | First divergence on today's engine |
+|---|---|
+| AN Cathedrals are now units | 707 at action 64, 1006 at 98, 1059 at 298 |
+| Byagoona awakening (roll, then the Thralls become Byagoona) | 534 at 44, 596 at 305, 791 at 317 |
+| Ghatanothoa / IGOO placement | 483 at 316 |
+| Gates after a retreat | 480 at 218 (the replay then ends with the wrong scores) |
+| TT Sycophancy actions changed shape (Sept. 28) | 480, 483, 489, 502, 512, 534, 545, 596 and 707 stop with an error |
+
+Of the 32 games checked this way, only 11 match today's engine all the way through. Patching logs to fit today's rules
+would create games nobody played. So each game is replayed on its own version instead.
+`StateSig.scala` with `SigTraceHead` (current engine) and `tools/replay-src/SigTrace.scala`
+(any version) produce the fingerprints, so you can check this yourself.
+
+### Which version each game is replayed on (`engine` column)
+- Games with a known server version use the commit for that version.
+- Games from builds that have no matching commit (471–477, 494–500, 539/544, 547, 656, 706,
+  923, 958, 992/993) were run on every built engine version. They all replay fully on
+  several versions, and the oldest matching one is used.
+- **545** is a long async game that lasted from June into August, with server updates in
+  between. No single commit replays all of it. `f05352c13` (Jun 29) matches the official
+  `bubastis-v2.4.33` commit state for state through action 821, then continues to 1205.
+- **934** needed a parser fix: `TIPayPowerDoomMainAction()` was read as the class's
+  companion object (ClassCastException). That bug is also in today's engine; it is fixed by
+  `build/engine-patches/0002`, and era-extract applies the same fix.
+
+### Two server-log quirks, fixed when a log is loaded (`GameLog.normalize`)
+- `ReloadAction` lines are client reload markers, not game actions (907).
+- The logger sometimes cut a line short. 907's `ElderSignAction(TT, 1, 3, false, DoomAction(TT)`
+  is missing its closing parenthesis.
+
+With both fixed, 907 replays to the end: a finished game (DS won, TT 3rd with 5 spellbooks).
+It had been excluded as a "partial replay".
 
 ## What's here
 
 | Path | What |
 |---|---|
 | `games/wins/` | 11 TT wins |
-| `games/losses/` | 6 finished TT losses, in tiers (below) |
-| `games/unfinished/` | 5 long games that were abandoned before game over. Kept for reference, not trained by default |
-| `manifest.tsv` | One row for every TT game, including excluded ones: tier, weights, place, score, spellbooks, the field's final scores, engine commit |
-| `corpus_files.txt` | Weighted list for `PolicyRun traintrace`, with each file repeated `value_weight` times (127 lines) |
+| `games/losses/` | 7 finished TT losses, in tiers (below) |
+| `games/unfinished/` | 4 long games (≥1000 actions) abandoned before game over: 483, 545, 662, 953 |
+| `games/openings/` | 16 short abandoned games where a human played TT: 1 to 703 actions of opening play |
+| `manifest.tsv` | One row for every TT game: tier, weights, engine version, place, score, spellbooks, final field, replayed/total actions, TT decisions and policy examples |
+| `corpus_files.txt` | Finished games, each repeated `value_weight` times (for tools that take a plain list) |
 | `summary.json` | The same data as JSON |
-| `tools/` | Fetcher, replayer and corpus builder, to rebuild this whole folder |
+| `tools/` | Fetcher, engine picker, era extractor and corpus builders, to rebuild this whole folder |
 
 The files are the server's own log format: line 1 version, line 2 game name, line 3 setup
-(`TT:Human/GC:Normal/... options`), then one action per line. Player names are replaced
-with faction codes.
+(`TT:Human/GC:Normal/... options`), then one action per line. They are normalized as
+described above. Player names are replaced with faction codes, and the anonymized files
+replay identically (checked).
 
-## Should losses be included? Yes, tiered
+## Tiers: what each game is used for
 
-`traintrace` (TrainTrace.scala) trains **only the value net**. The value net learns "how
-good is this position for TT", and it needs losing positions labelled as losses to learn
-that. So every finished loss goes into the value corpus. Losses are only down-weighted for
-**policy** (move imitation) training, so the brain doesn't copy losing play.
+`traintrace` trains the value net ("how good is this position for TT") and the policy net
+("which move would TT make here"). The value net needs losing positions labelled as
+losses, so every finished loss is in the value data. Policy weight is lowered for losses
+so the brain doesn't copy losing play. Games without an ending have no result to learn a
+value from. A human still chose TT's moves in them, though, so they count as low-weight
+policy data. That is the main source of extra data here.
 
-| Tier | Rule (finished games only) | value_weight | policy_weight | Games |
-|---|---|---|---|---|
-| `win` | TT is among the winners | 10 | 1.0 | 480, 486, 489, 707, 791, 797, 1006, 1014, 1018, 1057, 1059 |
-| `strong_loss` | TT earned all 6 spellbooks **and** finished 2nd or within 5 doom of the top | 4 | 0.5 | 512 (2nd, −7), 918 (3rd, −4), 950 (2nd, −9) |
-| `suboptimal_loss` | all 6 earned but further back, **or** 5 spellbooks and 2nd | 2 | 0.2 | 540 (3rd, −14), 1039 (2nd, 5 SBs, −5) |
-| `poor_loss` | ≤5 spellbooks and off the pace | 1 | 0 | 1003 (4 SBs; DS won with Azathoth Synthesis, an unusual ending) |
-| `unfinished_long` | ≥1000 actions, full replay, no game over (abandoned) | 0 | 0 | 483, 534, 596, 662, 953 |
-| `excluded` | Short or abandoned (<1000 actions without an ending), or can't be replayed | – | – | 27 games, including 545 and 907 |
+| Tier | Rule | value_weight | policy_weight | Games | TT policy examples |
+|---|---|---|---|---|---|
+| `win` | TT is among the winners | 10 | 1.0 | 480, 486, 489, 707, 791, 797, 1006, 1014, 1018, 1057, 1059 | 1279 |
+| `strong_loss` | all 6 spellbooks **and** 2nd or within 5 doom of the top | 4 | 0.5 | 512, 918, 950 | 463 |
+| `suboptimal_loss` | all 6 but further back, **or** 5 spellbooks and 2nd | 2 | 0.2 | 540, 1039 | 232 |
+| `poor_loss` | ≤5 spellbooks and off the pace | 1 | 0 | 907, 1003 | – (value only) |
+| `unfinished_long` | human TT, ≥1000 actions replayed, no game over | 0 | 0.3 | 483, 545, 662, 953 | 416 |
+| `opening` | human TT, shorter abandoned game | 0 | 0.2 | 471–474, 477, 485, 491, 497, 539, 544, 547, 656, 665, 706, 914, 958 | 325 |
+| `excluded` | TT played by the built-in bot (`TT:Normal`), or no TT move recorded | – | – | 492, 494, 500, 501, 502, 534, 596, 923, 934; 992, 993 | – |
 
-"All 6 spellbooks" means the engine's `hasAllSB`: every spellbook requirement met. The
-manifest also lists the count of spellbooks actually taken.
+In total: 38 games, 9,496 value examples from the 17 finished games, and 2,715 TT policy
+examples with a nonzero weight. That is 741 more policy examples than the finished games alone provide.
+Policy weights are applied per game at training time from `manifest.tsv`
+(`--weights`), so a game can be re-tiered by editing the manifest without re-extracting.
+534 and 596 were `unfinished_long` before. TT was the bot in both (the human played FBE),
+so they are now excluded.
+
+"All 6 spellbooks" means the engine's `hasAllSB`: every spellbook requirement met.
 
 ### What changed from October's list of 7 "wins"
 - **483 is not a win.** The log ends before game over, with Firstborn ahead (19 to 16).
@@ -52,38 +103,35 @@ manifest also lists the count of spellbooks actually taken.
 
 By tribe: Leng 7 wins and 3 finished losses, Tsang 4 wins and 1 loss, Sarkomand 0 wins and 2 losses.
 
-## Before training on this: the brain code can't use it yet
+## Using it for training
 
-1. **`LearnFromUser.examplesFrom` ignores the setup line.** It always builds
-   `SelfPlay.newGame()` (GC/BG/YS/CC on the 4-player Earth map) and silently skips every
-   action that fails to parse. Every TT game therefore turns into an almost empty example
-   list. It needs to build the `Game` from line 3, the way `tools/replay-src/Replay.scala`
-   does.
-2. **The brain's `engine-copy` has no TT faction.** It needs the current fork engine
-   (main-build or homebrew).
-3. **Engine state leaks between games in one JVM.** Replaying several games in one process
-   made some fail (1006 and 1057) that replay perfectly on their own. Run each game in its
-   own JVM (as `tools/rerun-isolated.sh` does), or find and reset the shared state, before
-   batch-replaying in `TrainTrace`.
-4. **Engine version.** Each game replays only on an engine close to the one it was played
-   on (the `engine` column in the manifest). Logs from older games may not replay on the
-   current engine. Retrain on what the current engine accepts, or convert the old logs.
-5. `TrainTrace` always saves its result as **R39 iteration 14**, whatever run it's in.
+```bash
+# once: replay every game on its own engine version -> caches (needs the fork clone, see the script)
+tt-corpus/tools/era-extract.sh checkpoints/Run1_humancache
+# train (CW_KIND_SLOTS must be the same as at extraction; era-extract defaults to 160)
+CW_KIND_SLOTS=160 java -cp ... cws.PolicyRun traintrace checkpoints/Run1_humancache <ckpt|cold> \
+    <epochs> <hidden> <lr> --focus TT --weights tt-corpus/manifest.tsv
+```
+`build/run1-iter0.sh` runs both steps for Stage B (`--human-cache DIR` reuses the caches).
+Test run, cold start, 3 epochs: 38 games, 8,946/550 value and 2,418/297 policy examples
+(train/holdout), 120 action kinds in the vocabulary and none overflowing.
+
+Do **not** point `traintrace` at `tt-corpus/` directly any more. That replays the logs on
+today's engine, which gives the wrong games (above).
+
+- `TT-THRESHOLDS.md` + `tt-progress-curves.tsv`: TT doom/spellbook/shaping curves by phase and
+  round, and the early-termination setting derived from them.
 
 ## Rebuilding
 
 ```bash
 CWO_ADMIN_TOKEN=... tools/fetch-games.sh work        # needs cwo.freeddns.org reachable
-# build one replayer per engine commit (fork checkout at ~/gjremus/cthulhu-wars, sbt 1.12)
 python3 tools/pick_engine.py work                      # -> work/gamecommit.tsv (engine commit per game)
-tools/build-engine.sh <commit>                          # once per commit listed there
-S=work tools/rerun-isolated.sh                          # -> work/replay-merged.tsv
-python3 tools/build_tt_corpus.py work tt-corpus
+tools/build-engine.sh <commit>                          # replayer per commit (fork clone at ~/gjremus/cthulhu-wars)
+# fingerprint each game on candidate engines (SigTrace in tools/replay-src) -> work/nsig/<id>.sig,
+# pick one per game -> work/engine-final.tsv, extract -> work/extract.txt, then:
+python3 tools/build_tt_corpus_era.py work tt-corpus
 ```
-
-## Using it for training (2026-12-20)
-- `PolicyRun traintrace ../tt-corpus <ckpt|cold> <epochs> <hidden> <lr> --focus TT` reads
-  `manifest.tsv` directly: per-game `value_weight` / `policy_weight`, plus the known final result
-  for games the current engine replays only partway. See `../build/README-HARNESS.md`.
-- `TT-THRESHOLDS.md` + `tt-progress-curves.tsv`: TT doom/spellbook/shaping curves by phase and
-  round, and the early-termination setting derived from them.
+`build_tt_corpus.py` is the first-stage builder (October's method). `build_tt_corpus_era.py`
+re-tiers from the era-engine replays and keeps the earlier result columns of games whose
+result did not change.

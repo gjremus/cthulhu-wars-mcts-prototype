@@ -12,12 +12,24 @@ engine lacks.
     # check that logs replay on this engine (setup read or inferred, legal-move match rate)
     sbt "runMain cws.GameLog ../tt-corpus/games/wins/tt-leng-1014-win-p1.trace"
 
-    # train (policy + value) on a corpus; from a checkpoint dir or `cold`
-    CW_KIND_SLOTS=160 sbt "runMain cws.PolicyRun traintrace ../tt-corpus ../checkpoint_backups/R39_iter11_20260916_155201 6 256 0.0001 --focus TT --tag Run1 --iter 0"
+    # HUMAN games (tt-corpus): extract each game on the engine version it was played on,
+    # then train on the caches. Do not train on ../tt-corpus directly: the old logs replay
+    # on this engine without errors but diverge from the real games (tt-corpus/README.md).
+    ../tt-corpus/tools/era-extract.sh ../checkpoints/Run1_humancache
+    CW_KIND_SLOTS=160 java -cp <cp> cws.PolicyRun traintrace ../checkpoints/Run1_humancache \
+        ../checkpoint_backups/R39_iter11_20260916_155201 6 256 0.0001 --focus TT \
+        --weights ../tt-corpus/manifest.tsv --tag Run1 --iter 0
 
-    # large corpora: extract in parallel JVMs, then train on the caches
+    # BOT corpora (made on this engine): extract in parallel JVMs, then train on the caches
     java -cp <cp> cws.PolicyRun extract <traces> <ckpt> out/shard0.ex.gz --shard 0/8
     java -cp <cp> cws.PolicyRun traintrace out/ <ckpt> 4 256 0.0001
+
+    # Caches record the action-kind vocabulary at the END of the file (format cw-extract-2) and
+    # the CW_KIND_SLOTS they were made with; reading checks it. Caches from before 2026-12-20
+    # had an empty vocabulary when extracted cold: re-extract them.
+
+    # Divergence check: per-action state fingerprints on this engine vs an old one
+    sbt "runMain cws.SigTraceHead <outDir> <log>..."   # compare with tt-corpus/tools/replay-src/SigTrace.scala
 
     # whole iteration 0 (bot corpus optional)
     ./run1-iter0.sh [--bot-corpus /path/to/sim/traces]

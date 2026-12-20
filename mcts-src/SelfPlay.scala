@@ -24,7 +24,13 @@ import hrf.colmat._
 /** One training example: how a state looked to the faction about to move, and
  *  (filled in when the game ends) whether that faction went on to win. */
 @SerialVersionUID(1L)
-final class Example(val features : Array[Double], val faction : Faction) extends Serializable {
+// The faction is stored by its code, not as the engine object: extract caches are written
+// by harnesses built against OLD engine versions (tt-corpus/tools/era-extract.sh) and read by
+// the current one, whose Faction classes have different serialVersionUIDs.
+@SerialVersionUID(2L)
+final class Example(val features : Array[Double], @transient private var f : Faction) extends Serializable {
+    private val factionCode : String = if (f == null) null else f.short
+    def faction : Faction = { if (f == null && factionCode != null) f = Serialize.parseFaction(factionCode).orNull; f }
     var label : Double = -1.0   // set at game end: 1.0 win, 0.0 loss
     // Position-quality potential Φ(s) of THIS state for THIS faction, captured live at
     // record time (Outcome.statePotential). Used by the potential-based label so the

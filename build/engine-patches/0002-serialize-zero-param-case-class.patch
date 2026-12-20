@@ -1,0 +1,11 @@
+--- a/solo/Serialize.scala	2026-12-20 18:46:23.104145286 +0000
++++ b/solo/Serialize.scala	2026-12-20 18:46:23.107762733 +0000
+@@ -273,7 +273,7 @@
+         // constructing a zero-arg case class the same way the non-empty branch below does — a
+         // bare parseSymbol(f).get crashed outright on any zero-param action class with
+         // "NoSuchElementException: None.get" instead of falling back.
+-        case EApply(f, params) if params.none => parseSymbol(f).getOrElse(parseActionConstructor(f, 0).|!("unknown class " + f).apply($()))
++        case EApply(f, params) if params.none => parseSymbol(f).filterNot(_.isInstanceOf[scala.runtime.AbstractFunction0[_]]).getOrElse(parseActionConstructor(f, 0).|!("unknown class " + f).apply($()))
+         case EApply(f, params) => parseActionConstructor(f, params.num).|!("unknown class " + f).apply(params.map(parseExpr))
+     }
+ 

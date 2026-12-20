@@ -25,3 +25,13 @@ resets `TTExpansion.ttActiveLibrary` in the `Game` constructor, as is already do
 Still singleton-held (not patched): `DS.chaosGateRegions/azathothTrack/...` and
 `TSExpansion.*`. These are reset per `Game` but shared by MCTS clones, so DS and TS are kept
 out of the default `CW_FOCUS` opponent pool. `solo/HB/` (separate homebrew copy) is not touched.
+
+## 0002-serialize-zero-param-case-class.patch
+`Serialize.parseExpr` reads a zero-argument call `X()` by looking up an object named `X`
+first. For a zero-parameter **case class** such as `TIPayPowerDoomMainAction()`, that
+lookup finds the case class's companion object. The parser returns the companion, and
+`parseAction` then fails with a ClassCastException. Every game where Tindalos paid power
+and doom for that spellbook fails to load, live undo/reload included (TT corpus game 934,
+at action 437). The fix skips companion objects, which are `AbstractFunction0`, so the
+existing fallback builds the case class. `tt-corpus/tools/era-extract.sh` applies the same
+one-line fix to the old engine versions it builds.

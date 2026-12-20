@@ -27,6 +27,8 @@ import scala.collection.mutable.ArrayBuffer
 //   --holdout F     fraction of games held out for evaluation (default 0.1)
 //   --value-only / --policy-only
 //   --max-games N   cap games loaded (sampling the large bot corpus)
+//   --weights M     with a cache dir: take each game's value/policy weight from manifest M
+//                   (matched by file name); games M omits or zero-weights are dropped
 //
 // What changed from the old TrainTrace: it trained the value net only, could not
 // load the checkpoint it was given (it set a System property Checkpoint never read),
@@ -123,31 +125,37 @@ object TrainTrace {
         println(s"extract shard $si/$sn: ${es.size} games -> $out")
         val oos = new ObjectOutputStream(new BufferedOutputStream(new GZIPOutputStream(new FileOutputStream(out))))
         try {
-            oos.writeObject(ActionFeatures.vocab.toVector)
+            // The kind vocabulary goes AFTER the games: kinds are assigned as actions are
+            // encoded, so written first (as before) it was empty for a cold start and the
+            // reader could not remap slots between caches written by different JVMs.
+            oos.writeObject(CacheFormat)
             es.foreach(e => extractOne(e, focus).foreach { cg => oos.writeObject(cg); oos.reset() })
             oos.writeObject("END")
+            oos.writeObject(ActionFeatures.vocab.toVector)
+            oos.writeObject(Integer.valueOf(ActionFeatures.KindSlots))
         } finally oos.close()
     }
+
+    private val CacheFormat = "cw-extract-2"
 
     /** Read caches, remapping each cache's action-kind one-hot onto this JVM's vocabulary. */
     private def readCache(f : File) : Vector[CachedGame] = {
         val ois = new ObjectInputStream(new BufferedInputStream(new GZIPInputStream(new FileInputStream(f))))
         try {
-            val vocab = ois.readObject().asInstanceOf[Vector[(String, Int)]]
-            val K = ActionFeatures.KindSlots
-            val remap = Array.tabulate(K)(i => i)
-            vocab.foreach { case (name, slot) => if (slot < K - 4) remap(slot) = ActionFeatures.slotFor(name) }
+            if (ois.readObject() != CacheFormat) sys.error(s"$f: old extract cache format (kind vocabulary not recoverable) - re-run extract")
             val out = ArrayBuffer[CachedGame]()
             var o = ois.readObject()
-            while (o != "END") {
-                val cg = o.asInstanceOf[CachedGame]
-                cg.policy.foreach(_.actions.foreach { a =>
-                    var s = 0; while (s < K && a(s) == 0.0) s += 1
-                    if (s < K && remap(s) != s) { a(s) = 0.0; a(remap(s)) = 1.0 }
-                })
-                out += cg
-                o = ois.readObject()
-            }
+            while (o != "END") { out += o.asInstanceOf[CachedGame]; o = ois.readObject() }
+            val vocab = ois.readObject().asInstanceOf[Vector[(String, Int)]]
+            val cacheK = ois.readObject().asInstanceOf[Integer].intValue
+            val K = ActionFeatures.KindSlots
+            if (cacheK != K) sys.error(s"$f was extracted with CW_KIND_SLOTS=$cacheK but this JVM has $K - feature widths differ")
+            val remap = Array.tabulate(K)(i => i)
+            vocab.foreach { case (name, slot) => if (slot < K - 4) remap(slot) = ActionFeatures.slotFor(name) }
+            out.foreach(_.policy.foreach(_.actions.foreach { a =>
+                var s = 0; while (s < K && a(s) == 0.0) s += 1
+                if (s < K && remap(s) != s) { a(s) = 0.0; a(remap(s)) = 1.0 }
+            }))
             out.toVector
         } finally ois.close()
     }
@@ -180,14 +188,25 @@ object TrainTrace {
 
         val cdir = new File(corpus)
         val caches = if (cdir.isDirectory) Option(cdir.listFiles).map(_.toVector).getOrElse(Vector()).filter(_.getName.endsWith(".ex.gz")).sortBy(_.getName) else Vector()
-        val games : Vector[CachedGame] =
+        val games0 : Vector[CachedGame] =
             if (caches.nonEmpty) { println(s"reading ${caches.size} extract caches"); caches.flatMap(readCache).take(maxGames) }
             else {
                 val es = entries(corpus).take(maxGames)
                 println(s"replaying ${es.size} games (in-process; use `extract --shard` for large corpora)")
                 es.flatMap(e => extractOne(e, focus))
             }
-        if (games.isEmpty) sys.error("no games extracted")
+        if (games0.isEmpty) sys.error("no games extracted")
+        // --weights <manifest.tsv>: re-tier cached games without re-extracting them
+        // (caches carry the weights they were extracted with; a game the manifest gives
+        // zero weight, or does not list, is dropped).
+        val games : Vector[CachedGame] = opt(rest, "--weights") match {
+            case None => games0
+            case Some(m) =>
+                val w = entries(m).map(e => new File(e.path).getName -> e).toMap
+                val kept = games0.flatMap(g => w.get(g.name).map(e => new CachedGame(g.name, e.valueWeight, e.policyWeight, g.value, g.policy, g.summary)))
+                println(s"re-weighted from $m: kept ${kept.size} of ${games0.size} cached games")
+                kept
+        }
 
         // hold out whole games, deterministically by name
         val (hold, train) = games.partition(g => holdF > 0 && (math.abs(g.name.hashCode) % 1000) < holdF * 1000)

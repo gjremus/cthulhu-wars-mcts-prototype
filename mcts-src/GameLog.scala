@@ -63,12 +63,21 @@ object GameLog {
         if (raw.size >= 3 && raw(2).contains(":") && raw(2).split(" ").head.contains("/") || raw.size >= 3 && raw(2).matches("""^[A-Z]{2,3}:\w+.*""")) {
             val setup = parseSetupLine(raw(2))
             if (setup.isDefined)
-                return LoadedLog(name, setup, raw.drop(3).map(_.trim).filter(_.nonEmpty).filterNot(_.startsWith("<")))
+                return LoadedLog(name, setup, normalize(raw.drop(3).map(_.trim).filter(_.nonEmpty).filterNot(_.startsWith("<"))))
         }
         // format 3: raw SimRunner dump (optionally with "# ..." header lines)
         val acts = raw.filterNot(_.startsWith("#")).dropWhile(_.trim.isEmpty).takeWhile(_.trim.nonEmpty).map(_.trim)
         LoadedLog(name, None, acts)
     }
+
+    /** Server-log quirks that make a recorded line unparseable or unperformable on every
+     *  engine: `ReloadAction` (a client reload marker, Void — never a game action) and lines
+     *  cut short by the logger (unbalanced parentheses, e.g. game 907's ElderSignAction). */
+    def normalize(acts : IndexedSeq[String]) : IndexedSeq[String] =
+        acts.filterNot(_ == "ReloadAction").map { l =>
+            val d = l.count(_ == '(') - l.count(_ == ')')
+            if (d > 0) l + (")" * d) else l
+        }
 
     /** "TT:Human/GC:Normal/YS:Normal MapEarth35 GateDiplomacy" -> setup. */
     def parseSetupLine(line : String) : Option[GameSetup] = try {
@@ -80,22 +89,28 @@ object GameLog {
 
     // ---- game construction ----------------------------------------------------
 
-    def board(setup : GameSetup) : Board = setup.mapOpt match {
-        case Some(MapEarth33) => EarthMap3
-        case Some(MapEarth53) => EarthMap4v53
-        case Some(MapEarth55) => EarthMap5
-        case Some(MapLibrary55) => LibraryCelaeno55
-        case Some(MapLibrary33) => LibraryCelaeno33
-        case Some(MapLibrary35) => LibraryCelaeno35
-        case Some(MapLibrary53) => LibraryCelaeno53
-        case Some(MapYuggoth3)  => Yuggoth3
-        case Some(MapYuggoth35) => Yuggoth4a
-        case Some(MapYuggoth53) => Yuggoth4b
-        case Some(MapYuggoth5)  => Yuggoth5
-        case Some(MapEarth35) | None => setup.seating.size match {
-            case 3 => EarthMap3
-            case 5 => EarthMap5
-            case _ => EarthMap4v35
+    // Boards are looked up by name so the harness also compiles against older engines
+    // (era engines used for replaying old logs) that lack some maps.
+    private def boardNamed(n : String) : Board =
+        try { Class.forName("cws." + n + "$").getField("MODULE$").get(null).asInstanceOf[Board] }
+        catch { case _ : ClassNotFoundException => throw new IllegalArgumentException("map not in this engine: " + n) }
+
+    def board(setup : GameSetup) : Board = setup.mapOpt.map(_.toString) match {
+        case Some("MapEarth33") => boardNamed("EarthMap3")
+        case Some("MapEarth53") => boardNamed("EarthMap4v53")
+        case Some("MapEarth55") => boardNamed("EarthMap5")
+        case Some("MapLibrary55") => boardNamed("LibraryCelaeno55")
+        case Some("MapLibrary33") => boardNamed("LibraryCelaeno33")
+        case Some("MapLibrary35") => boardNamed("LibraryCelaeno35")
+        case Some("MapLibrary53") => boardNamed("LibraryCelaeno53")
+        case Some("MapYuggoth3")  => boardNamed("Yuggoth3")
+        case Some("MapYuggoth35") => boardNamed("Yuggoth4a")
+        case Some("MapYuggoth53") => boardNamed("Yuggoth4b")
+        case Some("MapYuggoth5")  => boardNamed("Yuggoth5")
+        case Some("MapEarth35") | None => setup.seating.size match {
+            case 3 => boardNamed("EarthMap3")
+            case 5 => boardNamed("EarthMap5")
+            case _ => boardNamed("EarthMap4v35")
         }
         case Some(other) => throw new IllegalArgumentException("map not supported by the harness: " + other)
     }
@@ -154,6 +169,7 @@ object GameLog {
      *  unit-picking Soft menus) recurses combinatorially — minutes per call. Replay uses a
      *  bounded copy; past the budget it falls back to the raw menu (top-level choices). */
     val ExplodeBudget : Int = sys.env.get("CW_EXPLODE_BUDGET").map(_.toInt).getOrElse(400)
+    val DebugUnmatched : Boolean = sys.env.contains("CW_DEBUG_UNMATCHED")
     @volatile var explodeOverBudget = 0L
     @volatile var rawFallback = 0L
 
@@ -243,6 +259,7 @@ object GameLog {
                             val idx = choices.indexWhere(x => sameAction(x.unwrap, a, ser) || sameAction(x, a, ser))
                             decisions += 1
                             if (idx >= 0) matched += 1
+                            else if (DebugUnmatched) println(s"UNMATCHED $i ${faction.short}: ${actions(i).take(90)}  | options: ${choices.take(6).map(x => ser.write(x.unwrap).take(45)).mkString("; ")}${if (choices.num > 6) " ..." else ""}")
                             else if (strict) { error = Some(s"illegal move at $i: ${actions(i).take(80)}") }
                             if (error.isEmpty) onDecision(new DecisionPoint(g, faction, choices, idx, i))
                         }
