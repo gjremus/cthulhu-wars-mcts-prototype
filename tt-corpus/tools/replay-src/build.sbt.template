@@ -1,0 +1,19 @@
+name := "tt-replay"
+scalaVersion := "2.13.16"
+scalacOptions := Seq("-language:postfixOps","-language:implicitConversions","-Wconf:any:s")
+val jsSpecific = Set("LiveValues.scala","ReflectJS.scala","StatsStub.scala","web.scala","loader.scala","utils.canvas.scala","CthulhuWarsSolo.scala","overlay.scala","hrf.scala","quine.scala","resources.scala","GlyphPlacement.scala")
+val soloDir = file(sys.env.getOrElse("SOLO_DIR","/home/user/cw-homebrew/solo"))
+Compile / unmanagedSourceDirectories := Seq(baseDirectory.value / "src")
+Compile / unmanagedSources ++= (soloDir * "*.scala").get.filterNot(f => jsSpecific(f.getName))
+Compile / unmanagedSources / excludeFilter := new SimpleFileFilter(f => jsSpecific(f.getName) || f.getAbsolutePath.contains("/target/") || f.getAbsolutePath.contains("/project/"))
+libraryDependencies += "com.lihaoyi" %% "fastparse" % "3.0.2"
+libraryDependencies += "com.lihaoyi" %% "pprint" % "0.7.0"
+libraryDependencies += "com.lihaoyi" %% "fansi" % "0.4.0"
+libraryDependencies += "org.scala-lang.modules" %% "scala-parallel-collections" % "1.0.4"
+libraryDependencies += "org.scala-lang" % "scala-reflect" % scalaVersion.value
+Compile / sourceGenerators += Def.task {
+    val f = (Compile / sourceManaged).value / "info.scala"
+    IO.write(f, """package hrf { object BuildInfo { val name = "replay" ; val version = "0.1" ; val time = 0L ; val seed = "replayseed000000" } }""")
+    Seq(f)
+}.taskValue
+maxErrors := 40
