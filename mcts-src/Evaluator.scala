@@ -1,6 +1,7 @@
 package cws
 
 import hrf.colmat._
+import EngineCompat._
 
 // Option A, Phase 3 — the learned, faction-agnostic evaluation.
 //

@@ -1,0 +1,36 @@
+# Training harness: build and run
+
+    cd build
+    ./fetch-engine.sh          # pinned fork engine (ENGINE_COMMIT) + engine-patches/
+    sbt compile                # engine top-level solo/*.scala + ../mcts-src (+ stubs where needed)
+
+Override the engine with `CW_ENGINE_DIR=/path/to/solo` (any checkout's `solo/`). The
+browser-only engine files are excluded, and `engine-stubs/` fill in only the objects that
+engine lacks.
+
+## Recorded games → training
+    # check that logs replay on this engine (setup read or inferred, legal-move match rate)
+    sbt "runMain cws.GameLog ../tt-corpus/games/wins/tt-leng-1014-win-p1.trace"
+
+    # train (policy + value) on a corpus; from a checkpoint dir or `cold`
+    CW_KIND_SLOTS=160 sbt "runMain cws.PolicyRun traintrace ../tt-corpus ../checkpoint_backups/R39_iter11_20260916_155201 6 256 0.0001 --focus TT --tag Run1 --iter 0"
+
+    # large corpora: extract in parallel JVMs, then train on the caches
+    java -cp <cp> cws.PolicyRun extract <traces> <ckpt> out/shard0.ex.gz --shard 0/8
+    java -cp <cp> cws.PolicyRun traintrace out/ <ckpt> 4 256 0.0001
+
+    # whole iteration 0 (bot corpus optional)
+    ./run1-iter0.sh [--bot-corpus /path/to/sim/traces]
+
+## Per-faction brain
+    CW_FOCUS=TT              # brain plays only TT; opponents sampled from tuned bots
+    CW_PLAYERS=4             # 3/4/5 → Earth 3-3 / 3-5 / 5-5
+    CW_OPPONENTS=GC,CC,...   # opponent pool (default GC CC BG YS SL OW AN WW FB)
+    CW_KIND_SLOTS=160        # action-kind one-hot width (64 = old checkpoints; they migrate)
+    CW_CKPT_DIR=<dir>        # checkpoint to load/save
+    CW_MIN_SCORE_TT / CW_KILL_MIN_AP   # early termination, see ../tt-corpus/TT-THRESHOLDS.md
+
+    sbt "runMain cws.FocusArena <ckptDir> <games> <sims> <hidden>"   # sims=0 → greedy
+
+`FocusArena` results: WIN (GameOver, brain among the winners, so the 6-spellbook rule
+applies), LOSS, NOWINNER, UNFINISHED (decision cap, not counted as a loss), broken down by tribe.

@@ -42,15 +42,49 @@ object SelfPlay {
     // spellbooks, NO other options — a clean base-game board. Doom track / game
     // structure are the stock RitualTrack.for4 / EarthMap4v35, unchanged.
     def fixedSeating : $[Faction] = $(GC, BG, YS, CC)
-    def newGame() : Game =
-        new Game(EarthMap4v35, RitualTrack.for4, fixedSeating, false, $())
+    def newGame() : Game = focusFaction match {
+        case Some(f) => focusGame(f)
+        case None    => new Game(EarthMap4v35, RitualTrack.for4, fixedSeating, false, $())
+    }
+
+    // ─── PER-FACTION BRAIN MODE (2026-12, TT-BRAIN-PLAN-REVIEW) ─────────────────
+    // CW_FOCUS=TT: every self-play / arena game seats the target faction plus
+    // CW_PLAYERS-1 (default 3) opponents drawn from CW_OPPONENTS (default: the tuned-bot
+    // factions that are clone-safe on the stock engine), shuffled with SimRunner's seating
+    // rule, on the matching Earth map. The brain plays ONLY the focus seat (brainSeats);
+    // the opponents are their hand-tuned bots. Unset -> the old fixed base-4 game.
+    // DS and TS are left out of the default pool: their state lives on engine singletons
+    // (DS.chaosGateRegions, TSExpansion.*) that MCTS clones share with the real game.
+    def focusFaction : Option[Faction] =
+        sys.env.get("CW_FOCUS").map(_.trim).filter(_.nonEmpty).map(c => Serialize.parseFaction(c).getOrElse(sys.error("CW_FOCUS: unknown faction " + c)))
+    def brainSeats : $[Faction] = focusFaction.map(f => $(f)).getOrElse(fixedSeating)
+    private val defaultOpponents = List(GC, CC, BG, YS, SL, OW, AN, WW, FB)
+    private val focusCounter = new java.util.concurrent.atomic.AtomicLong(0)
+    def focusGame(f : Faction, logged : Boolean = false) : Game = {
+        val players = sys.env.get("CW_PLAYERS").map(_.trim.toInt).getOrElse(4)
+        val pool = sys.env.get("CW_OPPONENTS").map(_.split(",").toList.map(_.trim).filter(_.nonEmpty).map(c => Serialize.parseFaction(c).get))
+                       .getOrElse(defaultOpponents).filter(_ != f)
+        val rng = new scala.util.Random(sys.env.get("CW_SEED").map(_.toLong).getOrElse(7L) * 1000003L + focusCounter.getAndIncrement())
+        val opp = rng.shuffle(pool).take(players - 1)
+        var seat = rng.shuffle(f :: opp)
+        if (seat.contains(GC)) seat = GC :: seat.filter(_ != GC)
+        else if (seat.head == WW) seat = seat.tail.head :: WW :: seat.drop(2)
+        val (board, mapOpt) : (Board, GameOption) = players match {
+            case 3 => (EarthMap3, MapEarth33)
+            case 5 => (EarthMap5, MapEarth55)
+            case _ => (EarthMap4v35, MapEarth35)
+        }
+        new Game(board, GameLog.track(players), seat.foldRight($[Faction]())(_ :: _), logged, $(mapOpt))
+    }
 
     /** Same board/seating as newGame() but with logging ON and the MapEarth35 option
      *  set, so `perform` emits the HTML game-log lines and the Options line carries the
      *  map token build-replay.py detects (earth35). Used only for producing watchable
      *  replay traces — never inside search/self-play (logging has per-perform overhead). */
-    def newGameLogged() : Game =
-        new Game(EarthMap4v35, RitualTrack.for4, fixedSeating, true, $(MapEarth35))
+    def newGameLogged() : Game = focusFaction match {
+        case Some(f) => focusGame(f, logged = true)
+        case None    => new Game(EarthMap4v35, RitualTrack.for4, fixedSeating, true, $(MapEarth35))
+    }
 
     // ─── ENVIRONMENT-CONFIGURABLE GAME FACTORY (Phase 1 part 2, 2026-08-01) ────────
     //

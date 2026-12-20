@@ -1,6 +1,7 @@
 package cws
 
 import hrf.colmat._
+import EngineCompat._
 import scala.collection.mutable.ArrayBuffer
 
 // Option A, Phase 7 — behavior-cloning driver + test for the POLICY head.
@@ -95,24 +96,15 @@ object PolicyRun {
         //   combined   <games> <epochs> <hidden> [par] [lr] [sims] [perSeat]    — train BOTH heads, then PUCT (policy prior + value net) vs bots
         //   iterarena  <games> <epochs> <hidden> [par] [lr] [sims] [perSeat] [iters] [gamesPerIter] — iterative training on arena games
         println(s"DEBUG RAW ARGS: ${args.mkString(" ")}")
-        val modes = Set("clone", "arena", "combined", "selfplay", "stalltrace", "replaygame", "iterarena", "traintrace")
+        val modes = Set("clone", "arena", "combined", "selfplay", "stalltrace", "replaygame", "iterarena", "traintrace", "extract")
         val mode = if (args.nonEmpty && modes(args(0))) args(0) else "clone"
         val a    = if (args.nonEmpty && modes(args(0))) args.drop(1) else args
         println(s"DEBUG PARSED: mode=$mode a=${a.mkString(" ")}")
 
-        // traintrace mode handles its own args, don't parse them here
-        if (mode == "traintrace") {
+        // traintrace / extract handle their own args (see TrainTrace.scala for usage)
+        if (mode == "traintrace" || mode == "extract") {
             val t0 = System.nanoTime()
-            val traceDir = if (a.nonEmpty) a(0) else "/tmp/training_corpus_iter14_75pct"
-            val ckptDir  = if (a.length > 1) a(1) else "/Users/gremus/cthulhu-wars-mcts-prototype/checkpoints/R39_iter11_20260916_155201"
-            val trainEpochs = if (a.length > 2) a(2).toInt else 12
-            val hiddenArg = if (a.length > 3) a(3).toInt else 256
-            val lrArg = if (a.length > 4) a(4).toDouble else 0.0001
-            println(f"=== TRAIN ON TRACES (mode=$mode) ===")
-            println(f"trace dir: $traceDir")
-            println(f"checkpoint: $ckptDir")
-            println(f"epochs: $trainEpochs, hidden: $hiddenArg, lr: $lrArg\n")
-            TrainTrace.run(traceDir, ckptDir, trainEpochs, hiddenArg, lrArg)
+            if (mode == "traintrace") TrainTrace.run(a.toSeq) else TrainTrace.extract(a.toSeq)
             println(f"\ntotal time ${(System.nanoTime() - t0) / 1e9}%.0fs")
             return
         }
@@ -370,7 +362,7 @@ object PolicyRun {
      * Records trajectory, calculates advantages from game outcome.
      */
     def collectRLArenaGames(policy : PolicyModel, value : MLPModel, nGames : Int, iterNum : Int, maxDecisions : Int = 8000) : Seq[(Seq[PolicyExample], Seq[Example], Double, Faction)] = {
-        val seats = SelfPlay.fixedSeating.toArray
+        val seats = SelfPlay.brainSeats.toArray
         val sims = {
             val e = System.getenv("CW_SIMS")
             if (e == null || e.trim.isEmpty) 640
@@ -419,6 +411,7 @@ object PolicyRun {
 
             // MCTS policy with Q-value capture
             val brain = new MCTSPolicy(sims = sims, leaf = PolicyValueEval(policy, value))
+            val breaker = new CycleBreaker()
 
             val recording = new DecisionPolicy {
                 def decide(game : Game, faction : Faction, actions : $[Action]) : Action = {
@@ -428,8 +421,8 @@ object PolicyRun {
                         val stateVec = Features.of(game, faction)
                         vals += new Example(stateVec, faction)
 
-                        // Brain decides using MCTS
-                        val chosen = brain.decide(game, faction, actions)
+                        // Brain decides using MCTS (cycle breaker: see Engine.scala CycleBreaker)
+                        val chosen = breaker(game, faction, actions, brain.decide(game, faction, actions))
 
                         // Extract Q-values from MCTS root node if multi-action decision
                         if (actions.num > 1 && brain.lastRootNode != null) {
@@ -518,7 +511,14 @@ object PolicyRun {
 
                 // Then write metadata summary at end
                 pw.println(f"Brain seat: ${brainSeat.short}")
-                pw.println(f"Result: ${if (brainWon) "WIN" else "LOSS"}")
+                // WIN only on a real GameOver naming the brain (the engine applies the
+                // all-6-spellbooks rule); a game cut off at the decision cap is UNFINISHED,
+                // never folded into LOSS. Seating recorded for per-opponent/tribe evaluation.
+                val finished = g.continue match { case GameOver(_) => true case _ => false }
+                pw.println(f"Result: ${if (brainWon) "WIN" else if (finished) "LOSS" else "UNFINISHED"}")
+                pw.println(f"Winners: ${winners.map(_.short).mkString(",")}")
+                pw.println(f"Seating: ${g.setup.map(_.short).mkString("/")}")
+                pw.println(f"AllSpellbooks: ${g.players(brainSeat).hasAllSB}")
                 pw.println(f"Doom: $brainDoom")
                 pw.println(f"Spellbooks: $brainSBs")
                 pw.println(f"Action Phases: $brainAPs")
@@ -527,7 +527,7 @@ object PolicyRun {
                 pw.println(f"Shaping breakdown: ${shaping.map { case (f, v) => f"${f.short}=$v%.2f" }.mkString(", ")}")
 
                 // Add all-faction doom data for placement calculation
-                val allDoom = SelfPlay.fixedSeating.map(f => (f, g.players(f).doom)).sortBy(-_._2)
+                val allDoom = g.setup.map(f => (f, g.players(f).doom)).sortBy(-_._2)
                 val allDoomStr = allDoom.map { case (f, d) => f"${f.short}=$d" }.mkString(" ")
                 pw.println(f"ALL_DOOM=$allDoomStr")
                 pw.println(f"FINAL_SCORE=$gameScore%.3f")
@@ -557,7 +557,7 @@ object PolicyRun {
 
     def collectArenaGames(policy : PolicyModel, value : MLPModel, sims : Int,
                           nGames : Int, parallel : Boolean, maxDecisions : Int = 8000) : Seq[(Seq[PolicyExample], Seq[Example], Double)] = {
-        val seats = SelfPlay.fixedSeating.toArray
+        val seats = SelfPlay.brainSeats.toArray
 
         def one(i : Int) : (Seq[PolicyExample], Seq[Example], Double) = {
             val brainSeat = seats(i % seats.length)
@@ -1363,7 +1363,7 @@ object PolicyRun {
                 print(f"   arena @ iter $it: ")
                 // Collect per-seat arena results, training examples, AND save traces (2026-08-19 fix)
                 val iterTag = f"iter$it%02d"
-                val perSeatResults = SelfPlay.fixedSeating.toList.map { seat =>
+                val perSeatResults = SelfPlay.brainSeats.toList.map { seat =>
                     val (examples, result) = Arena.evaluateWithExamplesAndTraces(value, sims, perSeat, Set(seat), iterTag)
                     // Train value net on arena examples immediately
                     examples.foreach { ex => value.train(ex.features, ex.label, lr) }
@@ -1541,7 +1541,7 @@ object PolicyRun {
                               actionLines : Seq[String], logLines : Seq[String], decisions : Int)
 
         val cands = ArrayBuffer[Cand]()
-        SelfPlay.fixedSeating.toList.foreach { seat =>
+        SelfPlay.brainSeats.toList.foreach { seat =>
             var gi = 0
             while (gi < gamesPerSeat) {
                 val g = SelfPlay.newGameLogged()
@@ -1596,7 +1596,7 @@ object PolicyRun {
         // ALSO write the best game for EACH seat, so every faction gets its own replay
         // (user directive 2026-08-04: "a replay of each factions best game"). Same ranking
         // rule applied within each seat's candidates.
-        SelfPlay.fixedSeating.toList.foreach { seat =>
+        SelfPlay.brainSeats.toList.foreach { seat =>
             val seatCands = cands.filter(_.seat == seat)
             if (seatCands.nonEmpty) {
                 val b = seatCands.sortBy(c => (if (c.brainWon) 0 else 1, -c.brainDoom, c.leaderDoom - c.brainDoom)).head
@@ -1700,6 +1700,7 @@ object PolicyRun {
         // Decision index of each recorded example, so we can compute its position in the
         // game (progress = idx / total) for the progress-blended label below.
         val exIdx = scala.collection.mutable.ArrayBuffer[Int]()
+        val breaker = new CycleBreaker()   // menu-cycle guard (Engine.scala)
         val recording = new DecisionPolicy {
             def decide(game : Game, faction : Faction, actions : $[Action]) : Action = {
                 trajectory.observe(game)
@@ -1716,7 +1717,7 @@ object PolicyRun {
                     exIdx += decisions   // GLOBAL decision index (game length denominator below)
                 }
                 decisions += 1
-                brainByFaction(faction).decide(game, faction, actions)
+                breaker(game, faction, actions, brainByFaction(faction).decide(game, faction, actions))
             }
         }
         val s0 = Engine.start(g)
@@ -1881,7 +1882,7 @@ object PolicyRun {
         // LEAGUE (lever c): rotate the LEARNER seat across the four factions round-robin so the
         // net learns to WIN from every seat vs the league pool (faction-agnostic training), and
         // pass gameIdx so opponent-seat selection walks the pool deterministically.
-        val seats = SelfPlay.fixedSeating.toArray
+        val seats = SelfPlay.brainSeats.toArray
         def one(i : Int) = selfPlayGame(sims, policy, value, league, seats(i % seats.length), i, decisionCapEnv,
                                         saveTraces, traceDir, iterTag)
         if (parallel) {
@@ -2227,7 +2228,7 @@ object PolicyRun {
      *  best-checkpoint composite. Callers that only want the printout can ignore it. */
     def reportPerSeat(perSeat : Map[Faction, Arena.ArenaResult]) : (Int, Int) = {
         var totWins = 0; var totGames = 0
-        val seatStrs = SelfPlay.fixedSeating.toList.map { f =>
+        val seatStrs = SelfPlay.brainSeats.toList.map { f =>
             val r = perSeat(f)
             totWins += r.brainWins; totGames += (r.brainWins + r.botWins)
             f"${f.short}:${r.brainWins}%d/${r.brainWins + r.botWins}%d(d${r.brainDoomAvg}%.0f)"

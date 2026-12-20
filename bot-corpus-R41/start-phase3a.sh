@@ -125,7 +125,7 @@ START_TIME=$(date +%s)
 
 # Run PolicyRun in traintrace mode
 # Args: traintrace <traceDir> <ckptDir> <epochs> <hidden> <lr>
-sbt "runMain cws.PolicyRun traintrace $SCRIPT_DIR $STARTING_CHECKPOINT $EPOCHS $HIDDEN $LEARNING_RATE" 2>&1 | tee -a "$LOG_FILE"
+sbt "runMain cws.PolicyRun traintrace $SCRIPT_DIR $STARTING_CHECKPOINT $EPOCHS $HIDDEN $LEARNING_RATE --tag R41 --iter 0" 2>&1 | tee -a "$LOG_FILE"
 
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))

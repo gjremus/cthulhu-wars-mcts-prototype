@@ -23,10 +23,20 @@ object Checkpoint {
     // Default checkpoint dir; override with CW_CKPT_DIR so a challenger run (e.g. a
     // wider-hidden brain, whose dims are INCOMPATIBLE with the saved champion) can
     // persist to an isolated dir WITHOUT clobbering the current best on disk.
-    val Dir = {
+    // Resolution order: -Dcw.ckpt.dir / System.setProperty("cw.ckpt.dir") (settable at
+    // runtime, e.g. TrainTrace loading from one dir and saving to another), then the
+    // CW_CKPT_DIR env var, then <prototype>/checkpoints (relative to build/ or repo root;
+    // the old hardcoded /Users/gremus/... path only worked on the Mac).
+    def Dir : String = {
+        val p = System.getProperty("cw.ckpt.dir")
         val e = System.getenv("CW_CKPT_DIR")
-        if (e != null && e.trim.nonEmpty) e.trim
-        else "/Users/gremus/cthulhu-wars-mcts-prototype/checkpoints"
+        if (p != null && p.trim.nonEmpty) p.trim
+        else if (e != null && e.trim.nonEmpty) e.trim
+        else {
+            val cwd = new File(System.getProperty("user.dir"))
+            val root = if (cwd.getName == "build") cwd.getParentFile else cwd
+            new File(root, "checkpoints").getAbsolutePath
+        }
     }
 
     private def policyFile = new File(Dir, "best.policy")
@@ -80,6 +90,7 @@ object Checkpoint {
      *  Score here is the win rate (0.0-1.0 fraction of arena wins). */
     def save(policy : PolicyModel, value : MLPModel, iter : Int, winRate : Double, bestGameScore : Double, tag : String) : Unit = {
         savePolicy(policy); saveValue(value)
+        ActionFeatures.saveVocab(new File(Dir, "best.kinds"))
         val pw = new PrintWriter(metaFile)
         try pw.println(s"tag=$tag iter=$iter winrate=$winRate bestgame=$bestGameScore dinS=${policy.dinS} dinA=${policy.dinA} hidden=${policy.hidden}")
         finally pw.close()
@@ -111,6 +122,7 @@ object Checkpoint {
             writeDoubles(pwV, value.w1); writeDoubles(pwV, value.b1); writeDoubles(pwV, value.w2)
         } finally pwV.close()
 
+        ActionFeatures.saveVocab(new File(dir, "best.kinds"))
         // Save meta
         val metaOut = new File(dir, "best.meta")
         val pwM = new PrintWriter(metaOut)
@@ -147,6 +159,7 @@ object Checkpoint {
             pwV.println(value.b2.toString)
             writeDoubles(pwV, value.w1); writeDoubles(pwV, value.b1); writeDoubles(pwV, value.w2)
         } finally pwV.close()
+        ActionFeatures.saveVocab(new File(Dir, "current.kinds"))
         // Save meta
         val pwM = new PrintWriter(currentMetaFile)
         try pwM.println(s"tag=$tag iter=$iter winrate=$winRate bestgame=$bestGameScore dinS=${policy.dinS} dinA=${policy.dinA} hidden=${policy.hidden} time=${System.currentTimeMillis()}")
@@ -203,6 +216,11 @@ object Checkpoint {
      *  saved caps are not a subset of the current ones. */
     def loadPolicy(dinS : Int, dinA : Int, hidden : Int) : Option[PolicyModel] = {
         if (!policyFile.exists) return None
+        // action-kind vocabulary saved with these weights (absent for pre-2026-12 checkpoints,
+        // whose kind slots were assigned in an unrecorded first-seen order)
+        val kinds = ActionFeatures.loadVocab(new File(policyFile.getParentFile, "best.kinds"))
+        if (kinds < 0) println(s"NOTE: no best.kinds beside ${policyFile} - action-kind slots will be reassigned first-seen (old checkpoint)")
+        else println(s"loaded action-kind vocabulary: $kinds kinds")
         val lines = Source.fromFile(policyFile).getLines().toArray
         if (lines.length < 3 || !lines(0).startsWith("POLICY")) return None
         val hdr = lines(1).trim.split("\\s+").map(_.toInt)
@@ -219,11 +237,13 @@ object Checkpoint {
         val b1  = ws.slice(o, o + hidden); o += hidden
         val w2  = ws.slice(o, o + hidden)
         val curC = curCaps
+        // kind-slot width the checkpoint was saved with (64 before CW_KIND_SLOTS existed)
+        val oldK = oldDinA - (EncodingLayout.actionDim(savedCaps._1, savedCaps._2, savedCaps._3) - EncodingLayout.KindW)
         if (savedCaps == curC && oldDinS == dinS && oldDinA == dinA)
             Some(new PolicyModel(dinS, dinA, hidden, w1s, w1a, b1, w2, b2))   // exact — raw load
-        else if (isSuperset(savedCaps, curC)) {                              // migrate (warm-start)
+        else if (isSuperset(savedCaps, curC) && oldK >= 64 && oldK <= EncodingLayout.KindW) {   // migrate (warm-start)
             val sMap = EncodingLayout.stateMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3)
-            val aMap = EncodingLayout.actionMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3)
+            val aMap = EncodingLayout.actionMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3, oldK)
             if (sMap.length != dinS || aMap.length != dinA) return None
             val nw1s = EncodingLayout.remapInputMatrix(w1s, hidden, oldDinS, sMap)
             val nw1a = EncodingLayout.remapInputMatrix(w1a, hidden, oldDinA, aMap)

@@ -80,3 +80,10 @@ tools/build-engine.sh <commit>                          # once per commit listed
 S=work tools/rerun-isolated.sh                          # -> work/replay-merged.tsv
 python3 tools/build_tt_corpus.py work tt-corpus
 ```
+
+## Using it for training (2026-12-20)
+- `PolicyRun traintrace ../tt-corpus <ckpt|cold> <epochs> <hidden> <lr> --focus TT` reads
+  `manifest.tsv` directly: per-game `value_weight` / `policy_weight`, plus the known final result
+  for games the current engine replays only partway. See `../build/README-HARNESS.md`.
+- `TT-THRESHOLDS.md` + `tt-progress-curves.tsv`: TT doom/spellbook/shaping curves by phase and
+  round, and the early-termination setting derived from them.

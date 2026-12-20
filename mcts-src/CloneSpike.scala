@@ -1,6 +1,7 @@
 package cws
 
 import hrf.colmat._
+import EngineCompat._
 import com.rits.cloning.{Cloner, IFastCloner, IDeepCloner}
 import java.util.{Map => JMap}
 

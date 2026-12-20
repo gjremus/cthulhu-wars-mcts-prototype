@@ -28,7 +28,7 @@ object EncodingLayout {
     val PhaseW       = 5
     val BiasW        = 1
     // Action-encoder fixed blocks
-    val KindW        = 64
+    def KindW : Int  = ActionFeatures.KindSlots   // 64 unless CW_KIND_SLOTS widens it
     val UTypeW       = 8
     val SBW          = 6
     val IntsW        = 3
@@ -78,14 +78,19 @@ object EncodingLayout {
     }
 
     /** Build a map newIndex -> oldIndex for the ACTION encoder. Same contract as stateMap. */
-    def actionMap(oldR : Int, oldF : Int, oldU : Int, newR : Int, newF : Int, newU : Int) : Array[Int] = {
+    def actionMap(oldR : Int, oldF : Int, oldU : Int, newR : Int, newF : Int, newU : Int, oldK : Int = 64) : Array[Int] = {
         val out = Array.fill(actionDim(newR, newF, newU))(-1)
         val R = math.min(oldR, newR); val F = math.min(oldF, newF); val U = math.min(oldU, newU)
         var oc = 0; var nc = 0
         def block(oldW : Int, newW : Int)(map : (Int, Int) => Unit) : Unit = { map(oc, nc); oc += oldW; nc += newW }
         def straight(w : Int) : Unit = block(w, w) { (ob, nb) => var i = 0; while (i < w) { out(nb + i) = ob + i; i += 1 } }
         def regionBlock(oldW : Int, newW : Int) : Unit = block(oldW, newW) { (ob, nb) => var r = 0; while (r < R) { out(nb + r) = ob + r; r += 1 } }
-        straight(KindW)                      // 1. kind (fixed 64)
+        // 1. kind: first-seen slots carry over; the 4-slot hashed overflow band moves to the new end
+        block(oldK, KindW) { (ob, nb) =>
+            val keep = math.min(oldK, KindW) - 4
+            var i = 0; while (i < keep) { out(nb + i) = ob + i; i += 1 }
+            var k = 0; while (k < 4) { out(nb + KindW - 4 + k) = ob + oldK - 4 + k; k += 1 }
+        }
         regionBlock(oldR, newR)              // 2. primary region
         regionBlock(oldR, newR)              // 3. secondary region
         block(oldU, newU) { (ob, nb) => var s = 0; while (s < U) { out(nb + s) = ob + s; s += 1 } }  // 4. unit slot

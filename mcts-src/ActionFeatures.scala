@@ -37,7 +37,10 @@ object ActionFeatures {
     // the dozens; overflow past KIND hashes into the last bucket (never crashes, only
     // collides — acceptable for rare kinds). Faction-agnostic: base action class names
     // ("MoveAction", "SummonAction", "RitualAction") don't name a faction.
-    private val KIND = 64
+    // Kind slots: 64 historically (all checkpoints up to R41). CW_KIND_SLOTS widens it -
+    // TT games alone use ~93 action kinds, so at 64 a third of them share 4 hashed
+    // slots. Checkpoint.loadPolicy migrates 64-slot weights into a wider layout.
+    private val KIND = sys.env.get("CW_KIND_SLOTS").map(_.trim.toInt).filter(_ >= 64).getOrElse(64)
     private val kindMap   = new ConcurrentHashMap[String, Integer]()
     private val kindNext  = new AtomicInteger(0)
     private def kindSlot(name : String) : Int = {
@@ -54,6 +57,46 @@ object ActionFeatures {
                 if (prev != null) prev.intValue else n
             }
         }
+    }
+
+    // ---- vocabulary persistence (TT-BRAIN-PLAN-REVIEW B) ----------------------
+    // The kind slots are assigned first-seen, so a net trained in one process and
+    // loaded in another saw DIFFERENT slot meanings unless the vocabulary is saved
+    // with the weights. Checkpoint writes <name>.kinds beside every policy file and
+    // loads it before the policy, so slots mean the same thing across runs.
+    def vocab : Seq[(String, Int)] = {
+        import scala.jdk.CollectionConverters._
+        kindMap.asScala.toSeq.map { case (k, v) => (k, v.intValue) }.sortBy(_._2)
+    }
+    def vocabSize : Int = kindMap.size
+    val KindSlots : Int = KIND
+    def slotFor(name : String) : Int = kindSlot(name)
+    def vocabOverflow : Int = math.max(0, kindNext.get - (KIND - 4))
+    def saveVocab(f : java.io.File) : Unit = {
+        val pw = new java.io.PrintWriter(f)
+        try { pw.println(s"KINDS 1 $KIND"); vocab.foreach { case (k, v) => pw.println(s"$v\t$k") } } finally pw.close()
+    }
+    /** Load a saved vocabulary. Must run before any action is encoded in this JVM;
+     *  returns the number of kinds loaded, or -1 if the file is absent/incompatible. */
+    def loadVocab(f : java.io.File) : Int = {
+        if (!f.exists) return -1
+        val src = scala.io.Source.fromFile(f)
+        val lines = try src.getLines().toVector finally src.close()
+        if (lines.isEmpty || !lines.head.startsWith("KINDS")) return -1
+        if (kindMap.size > 0) println(s"WARNING: loading kind vocab after ${kindMap.size} kinds were already assigned in this JVM")
+        val savedK = scala.util.Try(lines.head.trim.split("\\s+")(2).toInt).getOrElse(KIND)
+        lines.drop(1).foreach { l =>
+            val i = l.indexOf('\t')
+            if (i > 0) {
+                val v = l.substring(0, i).toInt
+                // kinds that were in the saved hashed-overflow band get a fresh slot when widening
+                if (savedK == KIND || v < savedK - 4) kindMap.put(l.substring(i + 1), Integer.valueOf(v))
+            }
+        }
+        // next fresh slot = after the highest non-overflow slot in use
+        val used = vocab.map(_._2).filter(_ < KIND - 4)
+        kindNext.set(if (used.isEmpty) 0 else math.max(kindNext.get, used.max + 1))
+        lines.size - 1
     }
 
     // UnitType -> fixed one-hot slot (engine has 7 types; 1 spare).

@@ -4,114 +4,136 @@ import hrf.colmat._
 import scala.collection.mutable.ArrayBuffer
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LEARN-FROM-USER — turn a saved /brain/ game (a user's real game against the
-// brain) into the SAME labeled training Examples self-play produces, so the
-// user's games can be folded into the training loop. Phase-2 requirement:
-// "the brain should also learn from games against me."
+// LEARN-FROM-USER — turn a recorded game (a human server log from tt-corpus, a
+// /brain/ game, or a bot-corpus trace) into the SAME labelled training data
+// self-play produces: value Examples AND policy examples.
 //
-// STAGED (not in mcts-src): kept in brain-trainstaging/ so it is NOT on the live
-// compile path — the running champion loop and every JVM rebuild stay untouched
-// until this is verified end-to-end and deliberately moved in. (An earlier draft
-// sat in mcts-src and referenced a non-existent Outcome.winnersOf; that draft was
-// removed to Trash. This corrected version uses the REAL winner API — the winners
-// carried by the terminal GameOver continue — matching how Engine.rolloutCapped
-// gets them.)
-//
-// KEY INSIGHT (verified 2026-08-01): a training Example needs nothing from the
-// LIVE search — SelfPlay.playGame builds each Example purely from replayed GAME
-// STATE: `Features.of(game, faction)` (read-only on Game), a per-move potential
-// `Outcome.statePotential`, and a terminal/blended label from `Outcome.valueShaped`
-// / `Outcome.progressBlended` fed by `Trajectory` (whose `observe(g)` also only
-// READS the Game). A finished /brain/ game is already captured as a serialized
-// action log — the exact format the replay viewer / build-replay.py save, and the
-// same one CloneStepBench replays (new Game + serializer.parseAction + g.perform).
-// So we regenerate labeled Examples by REPLAYING the log through a recording pass,
-// identical to playGame's recorder, offline. No new capture format, no live hooks:
-// the browser POSTs its finished game's action log to the training box; this turns
-// it into Examples that drop straight into SelfPlay.trainIteration's buffer.
-//
-// VERIFIED SYMBOLS (against engine-copy/solo + mcts-src, 2026-08-01):
-//   Game.perform(a): ($[String], Continue)                    Game.scala:1467
-//   StartAction seeds the game (Engine.start does perform(StartAction))  Engine.scala:114
-//   case class Ask(faction: Faction, actions: $[Action])      Game.scala:419
-//   case class GameOver(winners: $[Faction]) extends Continue  Game.scala:445
-//   new Serialize(game).parseAction(str): |[Action]           Serialize.scala:114
-//   Example(features, faction){var label; var potential}      SelfPlay.scala:26
-//   Outcome.statePotential / valueShaped / progressBlended     Outcome.scala
-//   Trajectory(setup).observe(g) / score(g)                   Shaping.scala:38
+// Rewritten 2026-12 (TT-BRAIN-PLAN-REVIEW A1/A2/D):
+//   * The game is built from the log's OWN setup (seating, map, options) via
+//     GameLog, or inferred for bot traces that recorded none. The old version built
+//     every trace as base-4 GC/BG/YS/CC Earth-3.5 and swallowed every failed action,
+//     so a TT game produced a handful of garbage examples instead of hundreds.
+//   * Replay stops at the first action that does not apply (never skips and
+//     continues: a skipped action desyncs everything after it).
+//   * Policy examples: at each genuine decision, the state, the encoded legal
+//     choices and the index of the move actually played -> PolicyModel.trainDecision.
+//     Restricted to `policyFactions` (e.g. only TT's seat in the human corpus).
+//   * Partial replays (old games using since-renamed actions): the decisions before
+//     the break are kept; value labels use the KNOWN final result from the corpus
+//     manifest instead of the truncated game's state.
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** Final result of a game known from outside the replay (tt-corpus manifest). */
+final case class KnownOutcome(winners : Set[String], doom : Map[String, Int], allSB : Set[String])
+
+object KnownOutcome {
+    /** manifest columns: winners "TT" / "GC,DS"; field "BG=33/6sb YS=32/6sb TT=29/6sb ..." */
+    def parse(winners : String, field : String) : Option[KnownOutcome] = {
+        val f = field.trim.split("\\s+").toList.filter(_.contains("=")).map { t =>
+            val Array(code, rest) = t.split("=", 2)
+            val doom = rest.takeWhile(_.isDigit)
+            val sb = rest.dropWhile(_ != '/').drop(1).takeWhile(_.isDigit)
+            (code, if (doom.isEmpty) 0 else doom.toInt, if (sb.isEmpty) 0 else sb.toInt)
+        }
+        if (f.isEmpty) None
+        else Some(KnownOutcome(winners.split(",").map(_.trim).filter(_.nonEmpty).toSet,
+                               f.map(x => x._1 -> x._2).toMap, f.filter(_._3 >= 6).map(_._1).toSet))
+    }
+}
+
+final case class GameExamples(name : String, value : List[Example], policy : List[PolicyExample],
+                              result : ReplayResult, winners : $[Faction], labelSource : String)
 
 object LearnFromUser {
 
-    /** Rebuild the game from a serialized action log and re-emit the SAME labeled
-     *  Examples self-play would, one per genuine decision point. `recorded` is the
-     *  game's action log (one Serialize.write string per step, roll outcomes
-     *  included) exactly as the replay viewer / build-replay.py store it.
-     *
-     *  Mirrors SelfPlay.playGame's recording+labeling (Features.of → statePotential
-     *  → Trajectory.observe → valueShaped/progressBlended); the only difference is the
-     *  move at each step is the RECORDED one (what actually happened in the user's
-     *  game) rather than a fresh MCTS decision — which is the whole point: learn from
-     *  the moves that were really played. Returns (labeled examples, winners). */
-    def examplesFrom(recorded : Seq[String]): (List[Example], $[Faction]) = {
-        val g = SelfPlay.newGame()
-        val serializer = new Serialize(g)
-        val examples = ArrayBuffer[Example]()
-        val exIdx = ArrayBuffer[Int]()
-        val trajectory = new Trajectory(g.setup)
+    /** Load + replay + label one recorded game.
+     *  @param policyFactions seats whose moves become policy examples (None = every seat)
+     *  @param known          final result from the manifest, used when the replay does not reach GameOver */
+    def fromFile(path : String, policyFactions : Option[Set[Faction]] = None,
+                 known : Option[KnownOutcome] = None) : Option[GameExamples] = {
+        val log = GameLog.load(path)
+        GameLog.setupFor(log).map(setup => fromLog(log, setup, policyFactions, known))
+    }
+
+    def fromLog(log : LoadedLog, setup : GameSetup, policyFactions : Option[Set[Faction]],
+                known : Option[KnownOutcome]) : GameExamples = {
+        val values = ArrayBuffer[Example]()
+        val exIdx  = ArrayBuffer[Int]()
+        val pol    = ArrayBuffer[PolicyExample]()
+        var trajectory : Trajectory = null
         var decisions = 0
 
-        // Seed exactly as Engine.start does, then replay the recorded log. At every
-        // genuine DECISION (an Ask with >1 legal action — same test Engine uses to
-        // distinguish a real choice from a forced/chance step) record how the state
-        // looks to the acting faction — the same probe playGame does — then replay the
-        // recorded move. Forced/chance/info steps carry no Example, matching playGame
-        // (which records only inside `decide`, called only at real decisions).
-        g.perform(StartAction)
-        var i = 0
-        while (i < recorded.length) {
-            try {
-                val parsed = serializer.parseAction(recorded(i).replace("&gt;", ">")).unwrap
-                g.continue match {
-                    case Ask(faction, actions) if actions.num > 1 =>
-                        trajectory.observe(g)
-                        val ex = new Example(Features.of(g, faction), faction)
-                        ex.potential = Outcome.statePotential(g, faction)
-                        examples += ex
-                        exIdx += decisions
-                        decisions += 1
-                    case _ =>
-                        // forced move / chance resolution / info — not a decision
-                }
-                g.perform(parsed)
-            } catch {
-                case e : Exception =>
-                    // Skip unparseable lines (HTML fragments, malformed actions, etc.)
-                    // System.err.println(s"[LearnFromUser] Skipping line $i: ${recorded(i).take(80)}")
+        val result = GameLog.replay(setup, log.actions, { dp =>
+            val g = dp.game
+            if (trajectory == null) trajectory = new Trajectory(g.setup)
+            trajectory.observe(g)
+            val feats = Features.of(g, dp.faction)
+            val ex = new Example(feats, dp.faction)
+            ex.potential = Outcome.statePotential(g, dp.faction)
+            values += ex
+            exIdx += decisions
+            decisions += 1
+            if (dp.chosen >= 0 && policyFactions.forall(_.contains(dp.faction))) {
+                val acts = dp.choices.toArray
+                pol += new PolicyExample(feats, acts.map(a => ActionFeatures.of(g, dp.faction, a)), dp.chosen)
             }
-            i += 1
-        }
+        })
 
-        // Winners: the terminal GameOver carries them (same source Engine.rolloutCapped
-        // trusts via Ended(winners)). If the log didn't reach GameOver (partial game),
-        // treat as no-winner — the shaped labels still train, exactly like an abandoned
-        // self-play stalemate.
-        val winners = g.continue match {
-            case GameOver(ws) => ws
-            case _            => $()
-        }
-        val shaping = trajectory.score(g)
+        val g = GameLog.lastGame
         val total = math.max(1, decisions)
-        val exArr = examples.toArray
-        var k = 0
-        while (k < exArr.length) {
-            val e = exArr(k)
-            val terminal = Outcome.valueShaped(g, winners, e.faction, shaping.getOrElse(e.faction, 0.0))
-            e.label =
-                if (e.potential < 0.0) terminal
-                else Outcome.progressBlended(e.potential, terminal, exIdx(k).toDouble / total)
-            k += 1
+        val exArr = values.toArray
+
+        // Terminal labels. Replay reached GameOver -> exactly what self-play does.
+        // Otherwise, if the manifest knows the result, label from it (same scale as
+        // Outcome.valueShaped: winner 1.0, else 0.7 x doom-progress + 0.1 per place
+        // above last). Otherwise (bot trace cut short / unknown) -> no value examples.
+        val (winners, labelSource) : ($[Faction], String) =
+            if (result.over) (result.winners, "replay")
+            else known match {
+                case Some(k) => (setup.seating.filter(f => k.winners.contains(f.short)).foldRight($[Faction]())(_ :: _), "manifest")
+                case None    => ($[Faction](), "none")
+            }
+
+        val labelled : List[Example] = labelSource match {
+            case "replay" =>
+                val shaping = trajectory match { case null => Map[Faction, Double]() case t => t.score(g) }
+                exArr.indices.foreach { k =>
+                    val e = exArr(k)
+                    val terminal = Outcome.valueShaped(g, winners, e.faction, shaping.getOrElse(e.faction, 0.0))
+                    e.label = if (e.potential < 0.0) terminal else Outcome.progressBlended(e.potential, terminal, exIdx(k).toDouble / total)
+                }
+                exArr.toList
+            case "manifest" =>
+                val k = known.get
+                val ranking = setup.seating.sortBy(f => -k.doom.getOrElse(f.short, 0))
+                val leader = math.max(30, k.doom.values.foldLeft(0)(math.max))
+                // decisions before the break are a prefix of the game: progress is measured
+                // against the replayed length, then scaled by how much of the log was replayed
+                val replayedFrac = result.performed.toDouble / math.max(1, result.total)
+                exArr.indices.foreach { i =>
+                    val e = exArr(i)
+                    val terminal =
+                        if (winners.contains(e.faction)) 1.0
+                        else {
+                            val prog = math.min(1.0, k.doom.getOrElse(e.faction.short, 0).toDouble / leader)
+                            val above = setup.seating.size - 1 - ranking.indexOf(e.faction)
+                            math.min(1.0, 0.7 * prog + 0.1 * above)
+                        }
+                    e.label = if (e.potential < 0.0) terminal
+                              else Outcome.progressBlended(e.potential, terminal, replayedFrac * exIdx(i).toDouble / total)
+                }
+                exArr.toList
+            case _ => Nil
         }
-        (examples.toList, winners)
+        GameExamples(log.name, labelled, pol.toList, result, winners, labelSource)
+    }
+
+    /** Back-compat: the old (recorded-lines) entry point, now setup-aware. */
+    def examplesFrom(recorded : Seq[String]) : (List[Example], $[Faction]) = {
+        val log = LoadedLog("(inline)", None, recorded.toIndexedSeq)
+        GameLog.setupFor(log) match {
+            case Some(s) => val ge = fromLog(log, s, None, None); (ge.value, ge.winners)
+            case None    => (Nil, $())
+        }
     }
 }

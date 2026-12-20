@@ -301,7 +301,7 @@ object Arena {
      *  see whether it learned broad competence or only shines in the seat the bots
      *  find easy. `gamesPerSeat` games per faction. Returns (seat -> its ArenaResult). */
     def evaluatePerSeat(model : ValueNet, sims : Int, gamesPerSeat : Int) : Map[Faction, ArenaResult] =
-        SelfPlay.fixedSeating.toList.map(f => f -> evaluate(model, sims, gamesPerSeat, Set(f))).toMap
+        SelfPlay.brainSeats.toList.map(f => f -> evaluate(model, sims, gamesPerSeat, Set(f))).toMap
 
     // ---- HEAD-TO-HEAD CHAMPION EVALUATION (2026-08-19) ----------------------------
     // USER DIRECTIVE: "IF THE BRAIN WINS MORE THAN HALF OF ITS GAMES AGAINST THE
@@ -420,7 +420,7 @@ object Arena {
     }
 
     def evaluatePerSeatBrain(brainFactory : () => DecisionPolicy, gamesPerSeat : Int) : Map[Faction, ArenaResult] =
-        SelfPlay.fixedSeating.toList.map(f => f -> evaluateBrain(brainFactory, gamesPerSeat, Set(f))).toMap
+        SelfPlay.brainSeats.toList.map(f => f -> evaluateBrain(brainFactory, gamesPerSeat, Set(f))).toMap
 
     // ---- TRACE SAVING (2026-08-07) ------------------------------------------------
     // Env-gated via CW_SAVE_TRACES=<dir>. When set, arena saves FIRST and BEST brain game
@@ -457,7 +457,7 @@ object Arena {
                 traceLog(s"  fixedSeating = ${SelfPlay.fixedSeating.toList}")
 
                 var maxScore = 0.0
-                val results = SelfPlay.fixedSeating.toList.map { seat =>
+                val results = SelfPlay.brainSeats.toList.map { seat =>
                     traceLog(s"  BEGIN seat=$seat")
                     val (result, allTraces, firstTrace, bestTrace) = evaluateBrainLogged(brainFactory, gamesPerSeat, Set(seat), dir, iterTag)
                     traceLog(s"  DONE evaluateBrainLogged seat=$seat: ${allTraces.length} games")

@@ -78,7 +78,7 @@ object Engine {
                     // (NeedOk, OutOfTurnRefresh, SacrificeHighPriestAllowedAction,
                     // GroupAction) and walks Soft sub-menus, yielding the real
                     // performable leaves. We must do the same before deciding.
-                    val choices = Explode.explode(game, rawActions)
+                    val choices = LoopGuard.prune(Explode.explode(game, rawActions))
                     choices.num match {
                         case 0 =>
                             // No real leaf (menu of only Info/Soft that led nowhere).
@@ -187,7 +187,7 @@ object Engine {
                 case DelayedContinue(_, inner) => c = inner
                 case MultiAsk(asks) => c = asks.head
                 case Ask(faction, rawActions) =>
-                    val choices = Explode.explode(game, rawActions)
+                    val choices = LoopGuard.prune(Explode.explode(game, rawActions))
                     choices.num match {
                         case 0 =>
                             rawActions match {
@@ -263,4 +263,46 @@ object BotPolicy extends DecisionPolicy {
 object RandomPolicy extends DecisionPolicy {
     def decide(game : Game, faction : Faction, actions : $[Action]) : Action =
         actions.maxBy(_ => random())
+}
+
+
+/** Drops "back out of this menu" choices from a genuine decision when anything else
+ *  is on offer. Many faction menus end in a custom *CancelAction that is a plain
+ *  ForcedAction (not the engine's Cancel trait, which Explode already filters) and
+ *  returns to the main menu, where the same action is offered again - e.g.
+ *  TTIdolatryCancelAction. The tuned bots score those 0 and never loop; an untrained
+ *  policy can pick main -> cancel -> main until the decision cap (seen in TT arena
+ *  games). Once the brain has entered a menu it now has to commit to an option.
+ *  CW_KEEP_CANCEL=1 restores the raw choice set. Replay labelling (GameLog) is not
+ *  affected: recorded human cancels stay labelable. */
+object LoopGuard {
+    val enabled : Boolean = !sys.env.get("CW_KEEP_CANCEL").exists(v => v == "1" || v.equalsIgnoreCase("true"))
+    private val CancelName = """.*Cancel[A-Za-z]*Action""".r
+    def isBackOut(a : Action) : Boolean = CancelName.matches(a.unwrap.getClass.getSimpleName)
+    def prune(choices : $[Action]) : $[Action] =
+        if (!enabled || choices.num < 2) choices
+        else { val keep = choices.%!(isBackOut); if (keep.any) keep else choices }
+}
+
+/** Per-game cycle breaker for a learning policy. Some faction sub-menus can be walked in
+ *  circles forever (TT Idolatry: choose-source <-> choose-unit, add-unit <-> undo-last).
+ *  When the brain reaches the SAME decision (same faction, round and option set) more
+ *  than `limit` times, it must take an option it has not yet taken there; with a finite
+ *  option set this always leaves the cycle. Create one per game. */
+final class CycleBreaker(limit : Int = 2) {
+    private val seen = scala.collection.mutable.HashMap[String, (Int, Set[String])]()
+    var interventions = 0
+    def apply(game : Game, faction : Faction, actions : $[Action], chosen : Action) : Action = {
+        if (actions.num < 2) return chosen
+        val key = faction.short + "|" + game.turn + "|" + game.doomPhase + "|" + actions.map(_.toString).mkString("\u0001")
+        val (n, taken) = seen.getOrElse(key, (0, Set[String]()))
+        val pick =
+            if (n < limit || !taken.contains(chosen.toString)) chosen
+            else actions.find(a => !taken.contains(a.toString)) match {
+                case Some(a) => interventions += 1; a
+                case None    => chosen          // every option tried here already: let it be
+            }
+        seen(key) = (n + 1, taken + pick.toString)
+        pick
+    }
 }

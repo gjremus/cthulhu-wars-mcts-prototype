@@ -142,6 +142,38 @@ DC, FM, TB, XSS). Otherwise iteration 0 is redone for every faction. Human data 
 5. Compute TT thresholds and targets from `tt-corpus` (E). Then start the TT self-play and arena
    loop, measured as in F.
 
-## 6. Open questions for you
-1. Is "TBB" the faction coded `TB` in the engine?
-2. Is the Mac's `engine-copy` at a version that includes TT?
+## 6. Open questions, answered
+1. "TBB" is `TB`, The Burrowers Beneath. (Your answer.)
+2. The Mac's `engine-copy` can't be inspected from the cloud session, and it was never in git.
+   One thing is certain from the brain code: it was a locally edited engine. `mcts-src` uses
+   `game.phase` and `game.chaosGateRegions`, and no branch of the fork has either. So the harness
+   no longer depends on it. It now builds from a pinned fork commit (section 7).
+
+## 7. Status of the fixes (2026-12-20, done without the bot corpus)
+
+| Item | Status | Where |
+|---|---|---|
+| Harness engine | **Done.** It builds from fork `homebrew` @ `042499cd8` (Homebrew v 2.710, which has every faction) via `build/fetch-engine.sh`. It no longer depends on the Mac-only `engine-copy`. The two members the old copy had added (`game.phase`, DS state on `Game`) are now in `mcts-src/EngineCompat.scala`. | `build/` |
+| A1: game built from the log's setup | **Done.** `GameLog` reads server logs (setup line), Run-1 `.trace` files and raw SimRunner dumps. Bot traces record no setup, so the seating is inferred: SimRunner `4 N --save-all` is Earth 3.5, no options, random seating with GC first. Each allowed permutation is replayed and the one where every move is legal is kept. Replay stops at the first bad action instead of skipping it. | `mcts-src/GameLog.scala`, `LearnFromUser.scala` |
+| A2: traintrace | **Done.** It trains policy and value, loads the checkpoint you give it (the old one set a property `Checkpoint` never read), takes `--tag/--iter/--out`, never writes `best.*` of the source, uses manifest weights, holds out whole games, and reports value loss and policy top-1. | `TrainTrace.scala` |
+| A3: run scripts | **Done.** `build/run1-iter0.sh` runs stage A (bot corpus → base) when given `--bot-corpus`, then stage B (TT human corpus → iter0). The old scripts now call it. | `build/run1-iter0.sh` |
+| A4: state leaking between games | **Root cause found and fixed for TT.** `TTExpansion` kept 5 per-game flags on a global object that `new Game()` never reset, so replay results depended on which game ran before. Engine patch `0001` moves 4 of them onto `Game` (clone-safe) and resets the tribe library per game. After the patch, both replay orders give identical results. Large corpora also extract as one JVM per shard. | `build/engine-patches/` |
+| A5: engine not in git | **Done** (pinned commit + patches). | `build/ENGINE_COMMIT` |
+| B: action vocabulary | **Done.** `best.kinds` is saved beside every checkpoint and loaded before the policy. `CW_KIND_SLOTS` widens the kind one-hot: 64 slots could not hold the 93 action kinds in TT games (33 shared 4 hashed slots). 64-slot checkpoints such as R39 migrate into the wider layout. Effect-based features are still to do. | `ActionFeatures.scala`, `Checkpoint.scala`, `EncodingLayout.scala` |
+| C: keep complete games | **Partly.** The pipeline accepts losses and samples with `--max-games`. Moving the corpus off the Mac is still pending. | |
+| D: human games weighted | **Done.** Manifest `value_weight` / `policy_weight`; policy only from TT's seat (`--focus TT`). | |
+| E: TT thresholds | **Done.** Derived from the corpus. Any faction can now have `CW_MIN_SCORE_<CODE>` and `CW_KILL_MIN_AP`. See `tt-corpus/TT-THRESHOLDS.md`. | `EarlyTermination.scala`, `CorpusCurves.scala` |
+| F: evaluation | **Done.** `CW_FOCUS=TT` seats TT against random tuned-bot opponents. `FocusArena` reports WIN / LOSS / NOWINNER / UNFINISHED per tribe. Arena traces write UNFINISHED instead of LOSS, plus winners, seating, and the 6-spellbook flag. `ALL_DOOM` no longer assumes base-4 (it would have crashed on a TT game). | `FocusArena.scala`, `SelfPlay.scala`, `PolicyRun.scala` |
+| New: menu loops | **Fixed.** The TT brain stalled to the decision cap in 3 of 4 games: Idolatry cancel → main → Idolatry, then source↔unit and add↔undo cycles inside the menu. `LoopGuard` drops custom `*CancelAction` back-outs when other choices exist, and `CycleBreaker` forces an untried option after a decision repeats. Now 8/8 games finish. | `Engine.scala` |
+
+### Measured on this setup (cloud container, no bot corpus)
+- The TT corpus on the pinned engine yields 6,779 value and 1,489 TT policy examples from 17 games. The old code produced a handful.
+- 8 of the 17 finished games replay to GameOver with the recorded winner. The others stop where they use actions that were later renamed or removed (`TTSycophancy*`, `TTIdolatryTargetAreaAction`, `AnimatedRushUnlockMainAction`, ...). Their decisions up to that point are kept, labelled from the manifest's known result.
+- R39 iter11 warm-start loads (777/128/256). It migrates to 160 kind slots. Value holdout loss drops 0.90 → 0.79 in one epoch on 16 games.
+- The TT brain (greedy, trained only on these 17 games) plays complete 4-player games against the tuned bots. It loses all of them, about 6–16 doom by round 8. That is the expected starting point, not a result.
+
+### Next, once the bot corpus is reachable
+1. `build/run1-iter0.sh --bot-corpus <traces> --shards 8 --max-bot-games 10000` (set `CW_KIND_SLOTS=160` for the whole run).
+2. Self-play + arena loop with `CW_FOCUS=TT CW_KIND_SLOTS=160 CW_CKPT_DIR=<iter0 dir>`, kills set per `TT-THRESHOLDS.md`.
+3. 5-player maps: most human TT games are 5-player Earth 5-5. The encoder caps are 17 regions and 4 factions, so the 5th seat and extra regions are dropped. Raise `CW_MAX_FACTIONS`/`CW_MAX_REGIONS` (checkpoints migrate) before training on 5-player games in earnest.
+4. Upstream engine patch 0001 to the fork. It is a real bug for live games too: undo rebuilds `Game` but kept the old TT flags.

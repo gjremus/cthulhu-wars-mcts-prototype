@@ -53,12 +53,17 @@ object EarlyTermination {
         val interimScore = math.max(0.0, math.min(1.0, brainShaping))
 
         // Faction-specific score threshold
+        // Base-4 thresholds as before; any other faction reads CW_MIN_SCORE_<CODE>
+        // (e.g. CW_MIN_SCORE_TT; values derived from tt-corpus in TT-THRESHOLDS.md).
+        // CW_KILL_MIN_AP (default 5) = earliest estimated action phase a kill may happen.
+        val minAP = sys.env.get("CW_KILL_MIN_AP").flatMap(v => scala.util.Try(v.trim.toInt).toOption).getOrElse(5)
+        if (estimatedAPs < minAP) return None
         val threshold = brainSeat match {
             case GC => thresholds.scoreGC
             case CC => thresholds.scoreCC
             case YS => thresholds.scoreYS
             case BG => thresholds.scoreBG
-            case _ => 0.0  // No threshold for other factions
+            case f => sys.env.get("CW_MIN_SCORE_" + f.short).flatMap(v => scala.util.Try(v.trim.toDouble).toOption).getOrElse(0.0)
         }
 
         if (threshold > 0 && interimScore < threshold) {

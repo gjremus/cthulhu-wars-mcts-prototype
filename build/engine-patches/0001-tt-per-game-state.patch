@@ -1,0 +1,160 @@
+diff --git a/solo/Battle.scala b/solo/Battle.scala
+index 7957448..0122c06 100644
+--- a/solo/Battle.scala
++++ b/solo/Battle.scala
+@@ -2446,9 +2446,9 @@ class Battle(val arena : Region, val attacker : Faction, val defender : Faction,
+                 // not only via the AssignKillAction hook — so it fires however Ubbo-Sathla was
+                 // killed this battle (any kill path, the Azathoth-roll branch, etc.). Rule: if
+                 // Ubbo is killed in battle and TT has Fulmination, it is ALWAYS offered.
+-                if (TT.can(Fulmination) && !TTExpansion.ttUbboFulminated &&
++                if (TT.can(Fulmination) && !game.ttUbboFulminated &&
+                     sides./~(_.forces).exists(u => u.faction == TT && u.uclass == UbboSathla && u.health == Killed))
+-                    TTExpansion.ttFulminationPending = true
++                    game.ttFulminationPending = true
+                 sides.foreach { s =>
+                     val plainKills = s.forces.%(_.health == Killed)
+                     if (plainKills.any)
+@@ -3178,8 +3178,8 @@ class Battle(val arena : Region, val attacker : Faction, val defender : Faction,
+ 
+                 // TT Fulmination: if Ubbo was killed this battle and TT has Fulmination, offer permanent removal
+                 // Fire here (after all kills/pains assigned) so totalKills is the final count
+-                if (TTExpansion.ttFulminationPending) {
+-                    TTExpansion.ttFulminationPending = false
++                if (game.ttFulminationPending) {
++                    game.ttFulminationPending = false
+                     val totalKills = ttFulminationKillCount
+                     return DelayedContinue(50, Ask(TT)
+                         .add(TTFulminationTakeAction(TT, totalKills))
+@@ -3854,8 +3854,8 @@ class Battle(val arena : Region, val attacker : Faction, val defender : Faction,
+             }
+             // TT Fulmination: if Ubbo-Sathla is killed, set pending flag — prompt fires at PostBattlePhase
+             // so totalKills includes all kills assigned this battle, not just those assigned before Ubbo
+-            if (u.faction == TT && u.uclass == UbboSathla && (u : UnitFigure).health == Killed && TT.can(Fulmination) && !TTExpansion.ttUbboFulminated) {
+-                TTExpansion.ttFulminationPending = true
++            if (u.faction == TT && u.uclass == UbboSathla && (u : UnitFigure).health == Killed && TT.can(Fulmination) && !game.ttUbboFulminated) {
++                game.ttFulminationPending = true
+             }
+             if (azathothNeedsKillRoll) {
+                 azathothNeedsKillRoll = false
+@@ -4626,7 +4626,7 @@ class Battle(val arena : Region, val attacker : Faction, val defender : Faction,
+                 .add(TTFulminationDeclineAction(self))
+ 
+         case TTFulminationTakeAction(self, totalKills) =>
+-            TTExpansion.ttUbboFulminated = true
++            game.ttUbboFulminated = true
+             game.factions.%(f => f == self).foreach { f =>
+                 f.units = f.units.%(u => u.uclass != UbboSathla)
+             }
+diff --git a/solo/BotTT.scala b/solo/BotTT.scala
+index cb3c266..c7a9002 100644
+--- a/solo/BotTT.scala
++++ b/solo/BotTT.scala
+@@ -230,7 +230,7 @@ class GameEvaluationTT(implicit game : Game) extends GameEvaluation(TT)(game) {
+ 
+             // ── DARK RITUALS (Leng) ───────────────────────────────────────────
+             case TTDarkRitualsMainAction(_) =>
+-                (!TTExpansion.darkRitualsFlipped) |=> 30 -> "#TT dark-rituals"
++                (!game.ttDarkRitualsFlipped) |=> 30 -> "#TT dark-rituals"
+ 
+             case TTDarkRitualsPayPowerAction(_, _) =>
+                 result +:= Evaluation(10, "#TT dark-rituals-pay-power")
+diff --git a/solo/FactionTT.scala b/solo/FactionTT.scala
+index b6831ae..5d6e373 100644
+--- a/solo/FactionTT.scala
++++ b/solo/FactionTT.scala
+@@ -324,20 +324,11 @@ case class TTAwakenUbboDoomMainAction(self : Faction) extends OptionFactionActio
+ // ============================================================================
+ object TTExpansion extends Expansion {
+ 
+-    // Track whether Dark Rituals (Leng) has been flipped this turn
+-    var darkRitualsFlipped : Boolean = false
+-
+-    // Track whether Ubbo-Sathla has ever been awakened (Hell's Banquet fires once true, even if Ubbo is off map)
+-    var ttUbboEverAwakened : Boolean = false
+-
+     // Active 6-book library populated at tribe selection; empty = show all 12 (pre-selection fallback)
+     var ttActiveLibrary : $[Spellbook] = $()
+ 
+-    // Track whether Fulmination has permanently removed Ubbo-Sathla from the game
+-    var ttUbboFulminated : Boolean = false
+-
+-    // Set when Ubbo is killed in battle; cleared and resolved at PostBattlePhase for correct kill count
+-    var ttFulminationPending : Boolean = false
++    // darkRitualsFlipped / ttUbboEverAwakened / ttUbboFulminated / ttFulminationPending
++    // now live on Game (game.ttDarkRitualsFlipped etc.) so they are per-game and clone-safe.
+ 
+     override def triggers()(implicit game : Game) {
+         if (game.setup.has(TT)) {
+@@ -399,7 +390,7 @@ object TTExpansion extends Expansion {
+             // shares its region. If Ubbo is off-map (killed/fulminated) there is no figure to suppress.
+             val ubboOnMap = f.onMap(UbboSathla)
+             val hellsBanquetSuppressed = ubboOnMap.any && ElderThingMindControl.suppresses(ubboOnMap.head)(game)
+-            if (ttUbboEverAwakened && !game.ttHellsBanquetDone) {
++            if (game.ttUbboEverAwakened && !game.ttHellsBanquetDone) {
+                 if (hellsBanquetSuppressed) {
+                     f.log("Hell's Banquet: blocked by", "Elder Thing".styled("nt"))
+                     game.ttHellsBanquetDone = true
+@@ -480,7 +471,7 @@ object TTExpansion extends Expansion {
+                 game.starting.get(e).exists(r => f.at(r, HighPriest).any) &&
+                 (e.power >= 2 || e.doom >= 2)
+             )
+-            if (f.can(DarkRituals) && !darkRitualsFlipped && darkRitualsEligible.any)
++            if (f.can(DarkRituals) && !game.ttDarkRitualsFlipped && darkRitualsEligible.any)
+                 + TTDarkRitualsMainAction(f)
+ 
+             // LENG: Surprise! (enemy eliminates Acolyte, replaced by Proto-Shoggoth)
+@@ -551,7 +542,7 @@ object TTExpansion extends Expansion {
+             self.place(UbboSathla, r)
+             self.log("awakened", UbboSathla.styled(TT), "in", r, (cost > 0).??("for " + cost.power))
+             self.satisfy(TTAwakenUbboSathla, "Awaken Ubbo-Sathla")
+-            ttUbboEverAwakened = true
++            game.ttUbboEverAwakened = true
+             // Hell's Banquet timing: when Ubbo is awakened DURING a doom phase (cost 0), Hell's Banquet
+             // must NOT fire that same doom phase — it first fires next doom phase. Mark the sentinel done
+             // so the re-entered DoomAction below skips the Hell's Banquet roll. The flag is cleared at
+@@ -586,7 +577,7 @@ object TTExpansion extends Expansion {
+ 
+         // DARK RITUALS (Leng) — prompt each qualifying enemy in turn order
+         case TTDarkRitualsMainAction(self) =>
+-            darkRitualsFlipped = true
++            game.ttDarkRitualsFlipped = true
+             self.oncePerRound :+= DarkRituals
+             self.log(DarkRituals.styled(TT), ": activated (flipped face-down until Doom Phase)")
+             val qualifiers = game.factions.but(self).%(e =>
+@@ -865,7 +856,7 @@ object TTExpansion extends Expansion {
+ 
+         // DOOM PHASE END: reset Dark Rituals face-up and Hell's Banquet sentinel
+         case DoomDoneAction(f) if f == TT =>
+-            darkRitualsFlipped = false
++            game.ttDarkRitualsFlipped = false
+             f.oncePerRound :-= DarkRituals
+             game.ttHellsBanquetDone = false
+             UnknownContinue
+diff --git a/solo/Game.scala b/solo/Game.scala
+index 3e4bdd6..58b7562 100644
+--- a/solo/Game.scala
++++ b/solo/Game.scala
+@@ -2041,6 +2041,9 @@ class Game(val board : Board, val ritualTrack : $[Int], val setup : $[Faction],
+ 
+     // DS singleton vars must be reset here so undo replay (which creates a new Game) starts clean
+     DS.chaosGateRegions = $
++    // TT tribe library: set at tribe selection and fixed for the game. Faction.library has
++    // no Game in scope, so it stays on TTExpansion but must be cleared for each new Game.
++    TTExpansion.ttActiveLibrary = $()
+     DS.azathothTrack = 0
+     DS.azathothDieRoll = 0
+     DS.startingDecided = false
+@@ -2112,6 +2115,13 @@ class Game(val board : Board, val ritualTrack : $[Int], val setup : $[Faction],
+     // Tcho-Tcho (TT) state: tribe selection and Ubbo-Sathla Growth counter
+     var ttTribe : TTTribe = TribeLeng  // default; overwritten by TTChooseTribeAction
+     var ubboGrowth : Int = 0           // Ubbo-Sathla's combat value; starts at 0, grows via Hell's Banquet
++    // TT per-game state (moved off the TTExpansion singleton: a singleton survives
++    // new Game(), so undo-replay, a second game in the same JVM, and MCTS clones all
++    // saw stale values — e.g. ttUbboFulminated=true from a previous game hiding Fulmination).
++    var ttDarkRitualsFlipped : Boolean = false
++    var ttUbboEverAwakened : Boolean = false
++    var ttUbboFulminated : Boolean = false
++    var ttFulminationPending : Boolean = false
+     var ttHellsBanquetDone : Boolean = false  // sentinel: prevents Hell's Banquet re-firing when DoomAction re-entered after roll
+     var ttTribeChosen : Boolean = false        // sentinel: tribe selection asked once on first DoomAction
+ 
