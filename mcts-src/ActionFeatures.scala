@@ -131,8 +131,11 @@ object ActionFeatures {
         SBSLOTS +                                     // 7. target spellbook slot (faction's own library order)
         INTS +                                        // 8. numeric args (cost/amount)
         FLAGS +                                       // 9. menu flags
-        1                                             // 10. bias
+        1 +                                           // 10. bias
+        ActionEffects.width                           // 11. effect block (CW_EFFECTS=1; 0 otherwise)
     }
+
+    private def biasIndex : Int = dim - ActionEffects.width - 1
 
     /** Encode one candidate `action`, seen by `me` in `game`, into a dim-length vector.
      *  `me` is the deciding faction (relative seat 0); faction args are placed relative
@@ -224,7 +227,10 @@ object ActionFeatures {
         if (action.isCancel) a(fbase + 1) = 1.0
 
         // --- 10. bias ---------------------------------------------------------------
-        a(dim - 1) = 1.0
+        a(biasIndex) = 1.0
+
+        // --- 11. effects: what the action changes (ActionEffects) --------------------
+        ActionEffects.write(game, me, action, a, biasIndex + 1)
         a
     }
 }

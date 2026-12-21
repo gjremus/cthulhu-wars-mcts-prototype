@@ -276,7 +276,12 @@ class MCTSPolicy(
      *  faction), so each node on the path is credited from ITS OWN faction's view.
      *  Terminal: 1/0 by actual win. RolloutEval: 1/0 by played-out winner.
      *  ModelEval: the learned win-probability of the leaf state. */
-    private def simulateOnce(rootGame : Game, rootContinue : Continue, root : Node) : Unit = {
+    private def simulateOnce(rootGame : Game, rootContinue : Continue, root : Node) : Unit =
+        // The clone shares the engine's global per-game state (TSExpansion, DS, TTExpansion on
+        // unpatched engines): run each simulation from the real game's values and put them back.
+        EngineGlobals.guarded { simulateOnceOnClone(rootGame, rootContinue, root) }
+
+    private def simulateOnceOnClone(rootGame : Game, rootContinue : Continue, root : Node) : Unit = {
         // Fork the position once. All mutation below happens on this clone.
         val (g, c0) = Cloning.copy(rootGame, rootContinue)
 

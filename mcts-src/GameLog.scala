@@ -217,7 +217,34 @@ object GameLog {
     }
 
     private def sameAction(a : Action, b : Action, ser : Serialize) : Boolean =
-        (a eq b) || a == b || { val (x, y) = (ser.write(a), ser.write(b)); x == y || sameUpToReturn(x, y) }
+        (a eq b) || a == b || { val (x, y) = (ser.write(a), ser.write(b)); x == y || sameUpToReturn(x, y) || sameUpToJitter(x, y) }
+
+    /** Arguments the engine fills with random() when it BUILDS a menu, so the recorded value
+     *  and the value offered on replay differ by chance: the multi-player auctions (CC Thousand
+     *  Forms, BG Ghroth, DS Azathoth Synthesis, TI Entropy Siphon) jitter a hidden `time`
+     *  argument by 0 or 1. Same decision: compare without that argument. Without this, which
+     *  auction offers matched (TT takes part in them) changed from run to run. */
+    private val Jittered = Map(
+        "ThousandFormsAskAction(" -> 4, "GhrothAskAction(" -> 4,
+        "AzathothSynthesisPowerAskAction(" -> 4, "AzathothSynthesisDoomAskAction(" -> 4,
+        "TIEntropySiphonAskAction(" -> 3)
+    private def sameUpToJitter(x : String, y : String) : Boolean =
+        Jittered.exists { case (pre, i) => x.startsWith(pre) && y.startsWith(pre) && dropArg(x, i) == dropArg(y, i) }
+
+    /** `s` without its i-th top-level argument (0-based). */
+    private def dropArg(s : String, i : Int) : String = {
+        var depth = 0; var n = 0; var from = -1; var to = -1; var k = 0
+        while (k < s.length) {
+            s.charAt(k) match {
+                case '(' | '[' => depth += 1; if (depth == 1 && i == 0) from = k + 1
+                case ')' | ']' => if (depth == 1 && n == i && to < 0) to = k; depth -= 1
+                case ',' if depth == 1 => n += 1; if (n == i) from = k + 1 else if (n == i + 1) to = k
+                case _ =>
+            }
+            k += 1
+        }
+        if (from < 0 || to < 0) s else s.substring(0, from) + s.substring(to)
+    }
 
     /** The client records an out-of-turn move with `OutOfTurnReturn` as its continuation; the
      *  same move offered in the actor's own menu carries that menu (`PreMainAction(TT)`,
@@ -258,7 +285,7 @@ object GameLog {
      *  engine remembers the last menu shown (Game.currentAsk) to return to after an out-of-turn
      *  move, and opening these sub-menus on the real game would overwrite it. */
     def outOfTurnChoices(g : Game, cont : Continue, f : Faction, outOfTurn : Boolean, recorded : Action, ser : Serialize) : Option[$[Action]] =
-        try {
+        try EngineGlobals.guarded {   // the clone shares the engine's global per-game state
             val (cg, _) = Cloning.copy(g, cont)
             val extra = cg.extraActions(f, outOfTurn, true)
             if (extra.isEmpty) None

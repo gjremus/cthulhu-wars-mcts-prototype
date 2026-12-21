@@ -39,6 +39,9 @@ engine lacks.
     CW_PLAYERS=4             # 3/4/5 → Earth 3-3 / 3-5 / 5-5
     CW_OPPONENTS=GC,CC,...   # opponent pool (default GC CC BG YS SL OW AN WW FB)
     CW_KIND_SLOTS=160        # action-kind one-hot width (64 = old checkpoints; they migrate)
+    CW_EFFECTS=1             # add the 26 effect inputs to each candidate (ActionEffects.scala); checkpoints
+                             # without them migrate in; extract caches record the width and must match
+    CW_EFFECTS_DEBUG=1       # print every encoded candidate with its non-zero effects
     CW_CKPT_DIR=<dir>        # checkpoint to load/save
     CW_MIN_SCORE_TT / CW_KILL_MIN_AP   # early termination, see ../tt-corpus/TT-THRESHOLDS.md
 

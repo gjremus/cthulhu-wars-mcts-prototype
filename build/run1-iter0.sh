@@ -24,6 +24,9 @@ MAXBOT=10000; HIDDEN=256; EPOCHS_A=4; EPOCHS_B=6; LR=0.0001; TAG=Run1
 HUMAN="$ROOT/tt-corpus"; HUMAN_CACHE=""
 # Kind slots must be the same for every extract and train step (TT games use ~93 kinds).
 export CW_KIND_SLOTS="${CW_KIND_SLOTS:-160}"
+# Effect features (ActionEffects.scala) for every candidate action. Caches record the width,
+# so a human/bot cache extracted with a different setting is refused at read time.
+export CW_EFFECTS="${CW_EFFECTS:-1}"
 while [ $# -gt 0 ]; do case "$1" in
   --bot-corpus) BOT="$2"; shift 2;;   --from) FROM="$2"; shift 2;;
   --faction) FACTION="$2"; shift 2;;  --shards) SHARDS="$2"; shift 2;;

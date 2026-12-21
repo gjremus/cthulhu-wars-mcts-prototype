@@ -68,7 +68,7 @@ object Checkpoint {
         val (r, f, u) = curCaps
         try {
             pw.println("POLICY 2")
-            pw.println(s"${m.dinS} ${m.dinA} ${m.hidden} $r $f $u")   // dims + caps (v2)
+            pw.println(s"${m.dinS} ${m.dinA} ${m.hidden} $r $f $u ${ActionEffects.width}")   // dims + caps (v2)
             pw.println(m.b2.toString)
             writeDoubles(pw, m.w1s); writeDoubles(pw, m.w1a); writeDoubles(pw, m.b1); writeDoubles(pw, m.w2)
         } finally pw.close()
@@ -107,7 +107,7 @@ object Checkpoint {
         val pwP = new PrintWriter(policyOut)
         try {
             pwP.println("POLICY 2")
-            pwP.println(s"${policy.dinS} ${policy.dinA} ${policy.hidden} $r $f $u")
+            pwP.println(s"${policy.dinS} ${policy.dinA} ${policy.hidden} $r $f $u ${ActionEffects.width}")
             pwP.println(policy.b2.toString)
             writeDoubles(pwP, policy.w1s); writeDoubles(pwP, policy.w1a); writeDoubles(pwP, policy.b1); writeDoubles(pwP, policy.w2)
         } finally pwP.close()
@@ -147,7 +147,7 @@ object Checkpoint {
         val (r, f, u) = curCaps
         try {
             pwP.println("POLICY 2")
-            pwP.println(s"${policy.dinS} ${policy.dinA} ${policy.hidden} $r $f $u")
+            pwP.println(s"${policy.dinS} ${policy.dinA} ${policy.hidden} $r $f $u ${ActionEffects.width}")
             pwP.println(policy.b2.toString)
             writeDoubles(pwP, policy.w1s); writeDoubles(pwP, policy.w1a); writeDoubles(pwP, policy.b1); writeDoubles(pwP, policy.w2)
         } finally pwP.close()
@@ -238,12 +238,14 @@ object Checkpoint {
         val w2  = ws.slice(o, o + hidden)
         val curC = curCaps
         // kind-slot width the checkpoint was saved with (64 before CW_KIND_SLOTS existed)
-        val oldK = oldDinA - (EncodingLayout.actionDim(savedCaps._1, savedCaps._2, savedCaps._3) - EncodingLayout.KindW)
+        // effect-block width it was saved with (7th header field; absent = 0, before CW_EFFECTS)
+        val oldE = if (hdr.length >= 7) hdr(6) else 0
+        val oldK = oldDinA - oldE - EncodingLayout.actionBase(savedCaps._1, savedCaps._2, savedCaps._3)
         if (savedCaps == curC && oldDinS == dinS && oldDinA == dinA)
             Some(new PolicyModel(dinS, dinA, hidden, w1s, w1a, b1, w2, b2))   // exact — raw load
-        else if (isSuperset(savedCaps, curC) && oldK >= 64 && oldK <= EncodingLayout.KindW) {   // migrate (warm-start)
+        else if (isSuperset(savedCaps, curC) && oldK >= 64 && oldK <= EncodingLayout.KindW && (oldE == 0 || oldE == EncodingLayout.EffectW)) {   // migrate (warm-start)
             val sMap = EncodingLayout.stateMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3)
-            val aMap = EncodingLayout.actionMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3, oldK)
+            val aMap = EncodingLayout.actionMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3, oldK, oldE)
             if (sMap.length != dinS || aMap.length != dinA) return None
             val nw1s = EncodingLayout.remapInputMatrix(w1s, hidden, oldDinS, sMap)
             val nw1a = EncodingLayout.remapInputMatrix(w1a, hidden, oldDinA, aMap)

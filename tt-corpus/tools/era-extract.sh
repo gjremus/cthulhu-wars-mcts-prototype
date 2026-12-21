@@ -41,7 +41,14 @@ PY
 
 build() {  # build the harness against engine commit $1 -> $EB_ROOT/<sha9>/cp.txt
     local sha=$1 D=$EB_ROOT/$1
-    [ -s $D/cp.txt ] && return 0
+    if [ -s $D/cp.txt ]; then
+        # Already built: recompile incrementally, so changes to mcts-src are picked up
+        # (skipping this left every era engine running the harness as it was first built).
+        local ed; ed=$(cat $D/engine-dir.txt 2>/dev/null || echo $D/solo)
+        (cd $D/build && CW_ENGINE_DIR=$ed SBT_OPTS="-Xmx6g -Xss16m" "$SBT" -batch compile > $D/recompile.log 2>&1) \
+            || { echo "RECOMPILE FAILED for $sha: see $D/recompile.log" >&2; return 1; }
+        return 0
+    fi
     mkdir -p $D/solo $D/build
     local full; full=$(git -C "$FORK" rev-parse "$sha^{commit}")
     for f in $(git -C "$FORK" ls-tree --name-only $full solo/ | grep -E '\.scala$'); do git -C "$FORK" show $full:$f > $D/solo/$(basename $f); done
@@ -63,6 +70,7 @@ EOF
     (cd $D/build && CW_ENGINE_DIR=$D/solo SBT_OPTS="-Xmx6g -Xss16m" "$SBT" -batch "export Runtime/fullClasspath" > $D/build.log 2>&1) \
         || { echo "BUILD FAILED for $sha: see $D/build.log" >&2; return 1; }
     tail -1 $D/build.log > $D/cp.txt
+    echo $D/solo > $D/engine-dir.txt
 }
 
 for sha in $(echo "$rows" | cut -f2 | sort -u); do echo "== engine $sha"; build $sha; done

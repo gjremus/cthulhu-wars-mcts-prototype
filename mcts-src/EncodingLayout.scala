@@ -33,6 +33,7 @@ object EncodingLayout {
     val SBW          = 6
     val IntsW        = 3
     val FlagsW       = 2
+    def EffectW : Int = ActionEffects.width       // 0 unless CW_EFFECTS=1
 
     /** State-vector length for the given capacities (matches Features.dim). */
     def stateDim(R : Int, F : Int, U : Int) : Int =
@@ -40,7 +41,10 @@ object EncodingLayout {
 
     /** Action-vector length for the given capacities (matches ActionFeatures.dim). */
     def actionDim(R : Int, F : Int, U : Int) : Int =
-        KindW + R + R + U + UTypeW + F + SBW + IntsW + FlagsW + BiasW
+        KindW + R + R + U + UTypeW + F + SBW + IntsW + FlagsW + BiasW + EffectW
+
+    /** The cap-dependent part of the action vector without its kind and effect blocks. */
+    def actionBase(R : Int, F : Int, U : Int) : Int = R + R + U + UTypeW + F + SBW + IntsW + FlagsW + BiasW
 
     /** Build a map newIndex -> oldIndex for the STATE encoder, transferring every feature
      *  that exists in BOTH layouts (r<min(R), f<min(F), s<min(U)); features that only
@@ -78,7 +82,7 @@ object EncodingLayout {
     }
 
     /** Build a map newIndex -> oldIndex for the ACTION encoder. Same contract as stateMap. */
-    def actionMap(oldR : Int, oldF : Int, oldU : Int, newR : Int, newF : Int, newU : Int, oldK : Int = 64) : Array[Int] = {
+    def actionMap(oldR : Int, oldF : Int, oldU : Int, newR : Int, newF : Int, newU : Int, oldK : Int = 64, oldE : Int = 0) : Array[Int] = {
         val out = Array.fill(actionDim(newR, newF, newU))(-1)
         val R = math.min(oldR, newR); val F = math.min(oldF, newF); val U = math.min(oldU, newU)
         var oc = 0; var nc = 0
@@ -100,6 +104,8 @@ object EncodingLayout {
         straight(IntsW)                      // 8. ints (fixed 3)
         straight(FlagsW)                     // 9. flags (fixed 2)
         straight(BiasW)                      // 10. bias
+        // 11. effect block: carried over when both layouts have it; new effect inputs start at zero
+        block(oldE, EffectW) { (ob, nb) => var i = 0; while (i < math.min(oldE, EffectW)) { out(nb + i) = ob + i; i += 1 } }
         out
     }
 

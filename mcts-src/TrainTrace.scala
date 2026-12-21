@@ -133,6 +133,8 @@ object TrainTrace {
             oos.writeObject("END")
             oos.writeObject(ActionFeatures.vocab.toVector)
             oos.writeObject(Integer.valueOf(ActionFeatures.KindSlots))
+            oos.writeObject(Integer.valueOf(ActionEffects.width))
+            println(ActionEffects.report)
         } finally oos.close()
     }
 
@@ -150,6 +152,9 @@ object TrainTrace {
             val cacheK = ois.readObject().asInstanceOf[Integer].intValue
             val K = ActionFeatures.KindSlots
             if (cacheK != K) sys.error(s"$f was extracted with CW_KIND_SLOTS=$cacheK but this JVM has $K - feature widths differ")
+            // effect-block width (written after the kind width; absent in caches from before CW_EFFECTS)
+            val cacheE = try ois.readObject().asInstanceOf[Integer].intValue catch { case _ : java.io.EOFException => 0 }
+            if (cacheE != ActionEffects.width) sys.error(s"$f was extracted with effect width $cacheE but this JVM has ${ActionEffects.width} (CW_EFFECTS) - re-extract or match CW_EFFECTS")
             val remap = Array.tabulate(K)(i => i)
             vocab.foreach { case (name, slot) => if (slot < K - 4) remap(slot) = ActionFeatures.slotFor(name) }
             out.foreach(_.policy.foreach(_.actions.foreach { a =>
