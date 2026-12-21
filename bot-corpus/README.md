@@ -16,7 +16,7 @@ to draw each game's factions only from a given set.
 | File | Games | Factions | Options |
 |---|---|---|---|
 | `run1-phase1.tar.xz` | 5,997 | random 3/4/5 of OW DS GC BG AN YS SL (TT's most common tuned opponents in the human games) | High Priests, Gate Diplomacy, Async Actions; Earth 3-3 / 3-5 / 5-5 by player count |
-| `run1-phase2.tar.xz` | ~4,000 | random 3/4/5 of all 11 tuned factions | `--rand-flags`: neutral monsters, High Priests, iGOOs 50% each; other toggles 30% |
+| `run1-phase2.tar.xz` | 4,000 | random 3/4/5 of all 11 tuned factions | `--rand-flags`: neutral monsters, High Priests, iGOOs 50% each; other toggles 30% |
 
     sbt "runMain cws.SimRunner rand 1500 --pool=ow,ds,gc,bg,an,ys,sl --hp --gate-dip --async --save-all"
     sbt "runMain cws.SimRunner rand 1000 --rand-flags --gate-dip --async --save-all"
