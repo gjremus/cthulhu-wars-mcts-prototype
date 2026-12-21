@@ -55,6 +55,9 @@ object LearnFromUser {
         GameLog.setupFor(log).map(setup => fromLog(log, setup, policyFactions, known))
     }
 
+    val SampleEvery : Int = sys.env.get("CW_SAMPLE_EVERY").map(_.trim.toInt).getOrElse(1)
+    private def sampleOffset(log : LoadedLog) : Int = if (SampleEvery <= 1) 0 else math.abs(log.name.hashCode % SampleEvery)
+
     def fromLog(log : LoadedLog, setup : GameSetup, policyFactions : Option[Set[Faction]],
                 known : Option[KnownOutcome]) : GameExamples = {
         val values = ArrayBuffer[Example]()
@@ -67,16 +70,21 @@ object LearnFromUser {
             val g = dp.game
             if (trajectory == null) trajectory = new Trajectory(g.setup)
             trajectory.observe(g)
-            val feats = Features.of(g, dp.faction)
-            val ex = new Example(feats, dp.faction)
-            ex.potential = Outcome.statePotential(g, dp.faction)
-            values += ex
-            exIdx += decisions
-            decisions += 1
-            if (dp.chosen >= 0 && policyFactions.forall(_.contains(dp.faction))) {
-                val acts = dp.choices.toArray
-                pol += new PolicyExample(feats, acts.map(a => ActionFeatures.of(g, dp.faction, a)), dp.chosen)
+            // CW_SAMPLE_EVERY=K keeps one decision in K (offset varies by game), so a large bot
+            // corpus spans many games without holding every position of each in memory.
+            val keep = SampleEvery <= 1 || (decisions + sampleOffset(log)) % SampleEvery == 0
+            if (keep) {
+                val feats = Features.of(g, dp.faction)
+                val ex = new Example(feats, dp.faction)
+                ex.potential = Outcome.statePotential(g, dp.faction)
+                values += ex
+                exIdx += decisions
+                if (dp.chosen >= 0 && policyFactions.forall(_.contains(dp.faction))) {
+                    val acts = dp.choices.toArray
+                    pol += new PolicyExample(feats, acts.map(a => ActionFeatures.of(g, dp.faction, a)), dp.chosen)
+                }
             }
+            decisions += 1
         })
 
         val g = GameLog.lastGame

@@ -42,6 +42,8 @@ engine lacks.
     CW_EFFECTS=1             # add the 26 effect inputs to each candidate (ActionEffects.scala); checkpoints
                              # without them migrate in; extract caches record the width and must match
     CW_EFFECTS_DEBUG=1       # print every encoded candidate with its non-zero effects
+    CW_SAMPLE_EVERY=48       # extract: keep 1 decision in K per game (bot corpus: ~20 per game; a kept
+                             # decision is ~40 KB in memory, so all of them do not fit)
     CW_CKPT_DIR=<dir>        # checkpoint to load/save
     CW_MIN_SCORE_TT / CW_KILL_MIN_AP   # early termination, see ../tt-corpus/TT-THRESHOLDS.md
 
