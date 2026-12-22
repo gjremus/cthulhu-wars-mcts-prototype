@@ -180,3 +180,26 @@ DC, FM, TB, XSS). Otherwise iteration 0 is redone for every faction. Human data 
 2. Self-play + arena loop with `CW_FOCUS=TT CW_KIND_SLOTS=256 CW_CKPT_DIR=<iter0 dir>`, kills set per `TT-THRESHOLDS.md`.
 3. 5-player maps: most human TT games are 5-player Earth 5-5. The encoder caps are 17 regions and 4 factions, so the 5th seat and extra regions are dropped. Raise `CW_MAX_FACTIONS`/`CW_MAX_REGIONS` (checkpoints migrate) before training on 5-player games in earnest.
 4. Upstream engine patch 0001 to the fork. It is a real bug for live games too: undo rebuilds `Game` but kept the old TT flags.
+
+## Run 1 result: bot corpus then human TT games (Dec 2026)
+
+Same 38 human TT games, same holdout (3 games, 306 TT decisions, chance 18.7%), 12 epochs, lr 1e-4,
+256 kind slots, effect features on.
+
+| Start | Bot pre-training | TT top-1 before TT training | TT top-1 after | TT NLL after |
+|---|---|---|---|---|
+| R39 | none | 19.0% | 21.6% | 3.463 |
+| `checkpoints/Run1bot_stageA` | 8,000 bot games (`bot-corpus/`), 1 decision in 64, 3 epochs | 50.0% | **50.7%** | **1.724** |
+
+Stage A alone (bot games only, no TT data) already predicts the human TT move half the time, so
+most of the gain is general Cthulhu Wars play, not TT-specific play. Bot holdout top-1 went
+34.4% -> 52.8% over 3 epochs and was still rising.
+
+Caveats: the TT holdout is only 3 games (about +/-3 points of noise; the 29-point gap is far
+outside it). The mixed vocabulary has 273 kinds, so 21 overflow into shared slots at 256;
+raise `CW_KIND_SLOTS` to 320 for the next run. A 13 GB heap with 110k examples was killed
+by the 15 GB container; 11 GB with 88k examples fits.
+
+Next: more stage-A epochs and all 9,997 games (needs a streaming loader or a bigger box);
+cross-validate the TT fine-tune across several holdout splits; then the self-play + arena loop
+with `CW_FOCUS=TT` from `checkpoints/Run1tt_stageB`.
