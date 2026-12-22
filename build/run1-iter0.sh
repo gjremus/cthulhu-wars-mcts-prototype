@@ -23,7 +23,7 @@ BOT=""; FROM="$ROOT/checkpoint_backups/R39_iter11_20260916_155201"; FACTION=TT; 
 MAXBOT=10000; HIDDEN=256; EPOCHS_A=4; EPOCHS_B=6; LR=0.0001; TAG=Run1
 HUMAN="$ROOT/tt-corpus"; HUMAN_CACHE=""
 # Kind slots must be the same for every extract and train step (TT games use ~93 kinds).
-export CW_KIND_SLOTS="${CW_KIND_SLOTS:-160}"
+export CW_KIND_SLOTS="${CW_KIND_SLOTS:-256}"
 # Effect features (ActionEffects.scala) for every candidate action. Caches record the width,
 # so a human/bot cache extracted with a different setting is refused at read time.
 export CW_EFFECTS="${CW_EFFECTS:-1}"

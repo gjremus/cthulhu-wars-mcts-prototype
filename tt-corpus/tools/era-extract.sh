@@ -17,14 +17,14 @@
 #   PolicyRun traintrace <cache-dir> <ckpt> ... --focus TT --weights tt-corpus/manifest.tsv
 # The caches carry each kind's name, so they mix with caches from any engine version.
 #
-# CW_KIND_SLOTS must match the training run (default here 160: TT games use ~93 action
-# kinds, and at the historical 64 a third of them collide).
+# CW_KIND_SLOTS must match the training run (default here 256: TT games use ~93 action
+# kinds; the bot corpus adds ~170 more, so 160 runs out once they are mixed).
 # Needs: a cthulhu-wars fork clone with full history at $FORK (blobless is fine),
 # sbt at $SBT, ~2 GB disk per engine.  -j N runs N extractions at once (default 4).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; CORPUS="$(dirname "$HERE")"; ROOT="$(dirname "$CORPUS")"
 FORK="${FORK:-$HOME/gjremus/cthulhu-wars}"; SBT="${SBT:-/opt/tools/sbt/bin/sbt}"; EB_ROOT="${EB_ROOT:-$HOME/eb}"
-export CW_KIND_SLOTS="${CW_KIND_SLOTS:-160}"
+export CW_KIND_SLOTS="${CW_KIND_SLOTS:-256}"
 J=4; [ "${1:-}" = "-j" ] && { J=$2; shift 2; }
 OUT="${1:?usage: era-extract.sh [-j N] <cache-dir> [ids...]}"; shift
 mkdir -p "$OUT" "$EB_ROOT"; OUT="$(cd "$OUT" && pwd)"

@@ -123,8 +123,8 @@ By tribe: Leng 7 wins and 3 finished losses, Tsang 4 wins and 1 loss, Sarkomand 
 ```bash
 # once: replay every game on its own engine version -> caches (needs the fork clone, see the script)
 tt-corpus/tools/era-extract.sh checkpoints/Run1_humancache
-# train (CW_KIND_SLOTS must be the same as at extraction; era-extract defaults to 160)
-CW_KIND_SLOTS=160 java -cp ... cws.PolicyRun traintrace checkpoints/Run1_humancache <ckpt|cold> \
+# train (CW_KIND_SLOTS must be the same as at extraction; era-extract defaults to 256)
+CW_KIND_SLOTS=256 java -cp ... cws.PolicyRun traintrace checkpoints/Run1_humancache <ckpt|cold> \
     <epochs> <hidden> <lr> --focus TT --weights tt-corpus/manifest.tsv
 ```
 `build/run1-iter0.sh` runs both steps for Stage B (`--human-cache DIR` reuses the caches).

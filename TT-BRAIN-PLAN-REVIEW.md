@@ -176,7 +176,7 @@ DC, FM, TB, XSS). Otherwise iteration 0 is redone for every faction. Human data 
 - The TT brain (greedy, trained only on these 17 games) plays complete 4-player games against the tuned bots. It loses all of them, about 6–16 doom by round 8. That is the expected starting point, not a result.
 
 ### Next, once the bot corpus is reachable
-1. `build/run1-iter0.sh --bot-corpus <traces> --shards 8 --max-bot-games 10000` (set `CW_KIND_SLOTS=160` for the whole run).
-2. Self-play + arena loop with `CW_FOCUS=TT CW_KIND_SLOTS=160 CW_CKPT_DIR=<iter0 dir>`, kills set per `TT-THRESHOLDS.md`.
+1. `build/run1-iter0.sh --bot-corpus <traces> --shards 8 --max-bot-games 10000` (set `CW_KIND_SLOTS=256` for the whole run).
+2. Self-play + arena loop with `CW_FOCUS=TT CW_KIND_SLOTS=256 CW_CKPT_DIR=<iter0 dir>`, kills set per `TT-THRESHOLDS.md`.
 3. 5-player maps: most human TT games are 5-player Earth 5-5. The encoder caps are 17 regions and 4 factions, so the 5th seat and extra regions are dropped. Raise `CW_MAX_FACTIONS`/`CW_MAX_REGIONS` (checkpoints migrate) before training on 5-player games in earnest.
 4. Upstream engine patch 0001 to the fork. It is a real bug for live games too: undo rebuilds `Game` but kept the old TT flags.

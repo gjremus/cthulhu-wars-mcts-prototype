@@ -16,7 +16,7 @@ engine lacks.
     # then train on the caches. Do not train on ../tt-corpus directly: the old logs replay
     # on this engine without errors but diverge from the real games (tt-corpus/README.md).
     ../tt-corpus/tools/era-extract.sh ../checkpoints/Run1_humancache
-    CW_KIND_SLOTS=160 java -cp <cp> cws.PolicyRun traintrace ../checkpoints/Run1_humancache \
+    CW_KIND_SLOTS=256 java -cp <cp> cws.PolicyRun traintrace ../checkpoints/Run1_humancache \
         ../checkpoint_backups/R39_iter11_20260916_155201 6 256 0.0001 --focus TT \
         --weights ../tt-corpus/manifest.tsv --tag Run1 --iter 0
 
@@ -38,7 +38,7 @@ engine lacks.
     CW_FOCUS=TT              # brain plays only TT; opponents sampled from tuned bots
     CW_PLAYERS=4             # 3/4/5 → Earth 3-3 / 3-5 / 5-5
     CW_OPPONENTS=GC,CC,...   # opponent pool (default GC CC BG YS SL OW AN WW FB)
-    CW_KIND_SLOTS=160        # action-kind one-hot width (64 = old checkpoints; they migrate)
+    CW_KIND_SLOTS=256        # action-kind one-hot width (64 = old checkpoints; they migrate)
     CW_EFFECTS=1             # add the 26 effect inputs to each candidate (ActionEffects.scala); checkpoints
                              # without them migrate in; extract caches record the width and must match
     CW_EFFECTS_DEBUG=1       # print every encoded candidate with its non-zero effects

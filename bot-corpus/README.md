@@ -22,4 +22,13 @@ to draw each game's factions only from a given set.
     sbt "runMain cws.SimRunner rand 1000 --rand-flags --gate-dip --async --save-all"
 
 Unpack with `tar -xJf run1-phase1.tar.xz`, then extract with
-`CW_KIND_SLOTS=160 CW_EFFECTS=1 java -cp <cp> cws.PolicyRun extract p1-all <ckpt|cold> out/shardN.ex.gz --shard N/8`.
+`CW_SAMPLE_EVERY=64 CW_KIND_SLOTS=256 CW_EFFECTS=1 java -cp <cp> cws.PolicyRun extract p1-all <ckpt|cold> out/shardN.ex.gz --shard N/8`.
+
+All 9,997 games replay on the harness engine (5,235,143 of 5,235,185 decisions matched).
+One decision in 64 gives about 120k examples, which fits a 13 GB heap; each kept decision
+is ~40 KB in memory (about 20 candidates of 300+ inputs). 256 kind slots: the bot games alone
+use 173 action kinds, and TT-only kinds come last in first-seen order, so at 160 they would
+all share the 4 overflow slots.
+
+Winners (tuned-bot strength, not a sampling choice): YS 3,927, GC 2,242, CC 749, none 734,
+OW 658, SL 469, FB 248, TS 231, AN 219, WW 208, BG 175, shared wins ~40.
