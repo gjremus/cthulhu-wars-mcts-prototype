@@ -203,3 +203,16 @@ by the 15 GB container; 11 GB with 88k examples fits.
 Next: more stage-A epochs and all 9,997 games (needs a streaming loader or a bigger box);
 cross-validate the TT fine-tune across several holdout splits; then the self-play + arena loop
 with `CW_FOCUS=TT` from `checkpoints/Run1tt_stageB`.
+
+### 5-fold cross-validation (all 38 TT games, each held out once; `traintrace --fold K/5`)
+
+| Fold | TT holdout decisions | stage A -> TT, top-1 / NLL | R39 -> TT, top-1 / NLL | chance |
+|---|---|---|---|---|
+| 0 | 703 | 47.5% / 1.850 | 24.9% / 3.318 | 19.5% |
+| 1 | 644 | 47.2% / 2.027 | 30.6% / 3.177 | 20.1% |
+| 2 | 679 | 42.6% / 2.149 | 25.3% / 3.444 | 20.5% |
+| 3 | 270 | 51.1% / 1.894 | 25.2% / 3.234 | 18.7% |
+| 4 | 508 | 46.3% / 2.047 | 23.8% / 3.181 | 20.5% |
+| all | 2,804 | **46.4%** | **26.1%** | ~20% |
+
+Bot pre-training wins every fold by 17-26 points. The single split above (50.7%) was an easy one.
