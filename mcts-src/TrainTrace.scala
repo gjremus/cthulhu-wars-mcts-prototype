@@ -214,7 +214,14 @@ object TrainTrace {
         }
 
         // hold out whole games, deterministically by name
-        val (hold, train) = games.partition(g => holdF > 0 && (math.abs(g.name.hashCode) % 1000) < holdF * 1000)
+        // --fold K/N: k-fold cross-validation instead (games sorted by name, every N-th from offset K held out)
+        val (hold, train) = opt(rest, "--fold") match {
+            case Some(f) =>
+                val Array(k, n) = f.split("/").map(_.toInt)
+                val order = games.map(_.name).sorted.zipWithIndex.toMap
+                games.partition(g => order(g.name) % n == k)
+            case None => games.partition(g => holdF > 0 && (math.abs(g.name.hashCode) % 1000) < holdF * 1000)
+        }
         def flatV(gs : Vector[CachedGame]) = gs.flatMap(g => g.value.map(e => (e, g.valueWeight))).filter(_._2 > 0)
         def flatP(gs : Vector[CachedGame]) = gs.flatMap(g => g.policy.map(e => (e, g.policyWeight))).filter(_._2 > 0)
         val trV = flatV(train); val trP = flatP(train); val hoV = flatV(hold); val hoP = flatP(hold)
