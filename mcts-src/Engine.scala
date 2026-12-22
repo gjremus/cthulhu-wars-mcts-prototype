@@ -78,7 +78,7 @@ object Engine {
                     // (NeedOk, OutOfTurnRefresh, SacrificeHighPriestAllowedAction,
                     // GroupAction) and walks Soft sub-menus, yielding the real
                     // performable leaves. We must do the same before deciding.
-                    val choices = LoopGuard.prune(Explode.explode(game, rawActions))
+                    val choices = LoopGuard.prune(game, faction, Explode.explode(game, rawActions))
                     choices.num match {
                         case 0 =>
                             // No real leaf (menu of only Info/Soft that led nowhere).
@@ -187,7 +187,7 @@ object Engine {
                 case DelayedContinue(_, inner) => c = inner
                 case MultiAsk(asks) => c = asks.head
                 case Ask(faction, rawActions) =>
-                    val choices = LoopGuard.prune(Explode.explode(game, rawActions))
+                    val choices = LoopGuard.prune(game, faction, Explode.explode(game, rawActions))
                     choices.num match {
                         case 0 =>
                             rawActions match {
@@ -277,11 +277,31 @@ object RandomPolicy extends DecisionPolicy {
  *  affected: recorded human cancels stay labelable. */
 object LoopGuard {
     val enabled : Boolean = !sys.env.get("CW_KEEP_CANCEL").exists(v => v == "1" || v.equalsIgnoreCase("true"))
-    private val CancelName = """.*Cancel[A-Za-z]*Action""".r
+    private val CancelName = """.*(Cancel|Undo)[A-Za-z]*Action""".r
     def isBackOut(a : Action) : Boolean = CancelName.matches(a.unwrap.getClass.getSimpleName)
-    def prune(choices : $[Action]) : $[Action] =
-        if (!enabled || choices.num < 2) choices
-        else { val keep = choices.%!(isBackOut); if (keep.any) keep else choices }
+    /** CW_TT_TRIBE=Leng (or Sarkomand / Tsang): when the brain picks TT's tribe, only that tribe is offered. */
+    val ttTribe : Option[String] = sys.env.get("CW_TT_TRIBE").map(_.trim).filter(_.nonEmpty)
+    private def tribeFilter(choices : $[Action]) : $[Action] = ttTribe match {
+        case Some(t) if choices.exists(_.unwrap.getClass.getSimpleName == "TTChooseTribeAction") =>
+            val keep = choices.%(_.unwrap.toString.contains("Tribe" + t)); if (keep.any) keep else choices
+        case _ => choices
+    }
+    /** Swapping which of your own units sits on a gate you already control changes nothing that
+     *  matters, and an untrained policy alternates between units forever (TT arena, Dec 2026).
+     *  Taking control of an abandoned gate is kept. */
+    private def gateSwapFilter(game : Game, choices : $[Action]) : $[Action] = {
+        val keep = choices.%!(_.unwrap match {
+            case ControlGateAction(f, r, _, _) => game.players(f).gates.has(r)
+            case _ => false
+        })
+        if (keep.any) keep else choices
+    }
+    def prune(game : Game, faction : Faction, choices : $[Action]) : $[Action] = {
+        val brain = SelfPlay.focusFaction.forall(_ == faction)   // focus runs: tuned bots keep their raw menus
+        val c = if (enabled && brain) gateSwapFilter(game, tribeFilter(choices)) else tribeFilter(choices)
+        if (!enabled || c.num < 2) c
+        else { val keep = c.%!(isBackOut); if (keep.any) keep else c }
+    }
 }
 
 /** Per-game cycle breaker for a learning policy. Some faction sub-menus can be walked in
@@ -291,6 +311,7 @@ object LoopGuard {
  *  option set this always leaves the cycle. Create one per game. */
 final class CycleBreaker(limit : Int = 2) {
     private val seen = scala.collection.mutable.HashMap[String, (Int, Set[String])]()
+    private val last = scala.collection.mutable.HashMap[String, String]()
     var interventions = 0
     def apply(game : Game, faction : Faction, actions : $[Action], chosen : Action) : Action = {
         if (actions.num < 2) return chosen
@@ -300,9 +321,16 @@ final class CycleBreaker(limit : Int = 2) {
             if (n < limit || !taken.contains(chosen.toString)) chosen
             else actions.find(a => !taken.contains(a.toString)) match {
                 case Some(a) => interventions += 1; a
-                case None    => chosen          // every option tried here already: let it be
+                // Every option tried here already, so the brain is alternating (e.g. swapping which
+                // unit holds a gate: picking the unit already on it is the exit). Repeat the previous
+                // pick at this decision; it is usually the no-change option that leaves the menu.
+                case None => actions.find(a => last.get(key).contains(a.toString)) match {
+                    case Some(a) if a.toString != chosen.toString => interventions += 1; a
+                    case _ => chosen
+                }
             }
         seen(key) = (n + 1, taken + pick.toString)
+        last(key) = pick.toString
         pick
     }
 }
