@@ -216,3 +216,16 @@ with `CW_FOCUS=TT` from `checkpoints/Run1tt_stageB`.
 | all | 2,804 | **46.4%** | **26.1%** | ~20% |
 
 Bot pre-training wins every fold by 17-26 points. The single split above (50.7%) was an easy one.
+
+### First real games: greedy Leng vs tuned bots (`FocusArena`, `CW_TT_TRIBE=Leng`, 4 players, 20 games each)
+
+| Brain | TT doom avg | TT spellbooks avg | best opponent doom avg | wins |
+|---|---|---|---|---|
+| `Run1tt_stageB` (bot games + human TT) | 9.2 | 2.4 | 43.0 | 0/20 |
+| R39 only | 5.4 | 2.8 | 37.9 | 0/20 |
+
+Imitation alone does not win. Before these games could finish, three brain-only loops had to be
+fixed (commit 85b6dd63): Idolatry add/undo, swapping which own unit holds a gate, and alternating
+picks at a repeated menu. Self-play from `Run1tt_stageB` started 2026-12-22 into
+`checkpoints/Run1tt_selfplay` (starts as a copy of stage B):
+`PolicyRun selfplay 16 1 256 par 0.0001 32 10 12 32 2` with `CW_FOCUS=TT CW_TT_TRIBE=Leng`.
