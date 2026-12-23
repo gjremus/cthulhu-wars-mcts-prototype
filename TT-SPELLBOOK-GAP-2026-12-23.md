@@ -24,7 +24,7 @@ class how many decisions offered it vs how often the brain chose it).
 | SacrificeHighPriestAction | 160 | 63 |
 
 ## Human comparison (11 finished Leng games in tt-corpus)
-- Removed start gate: 11/11.  Awakened Ubbo-Sathla: 7/11.  10 of the 15 finished human TT wins/losses reached 6 spellbooks.
+- Removed start gate: 11/11.  Awakened Ubbo-Sathla: 7/11.  Across all tribes, 14 of 18 finished human TT games reached all 6 spellbooks.
 
 ## Reading
 - Three of the six requirements (Awaken Ubbo, earn 1 ES, own 3 ES) are chained through Ubbo-Sathla.
