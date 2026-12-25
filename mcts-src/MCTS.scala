@@ -142,6 +142,26 @@ class MCTSPolicy(
 ) extends DecisionPolicy {
     import MCTS._
 
+    // OPPONENT MODEL (CW_SEARCH_BOTS=1, 2026-12-25): inside the search, other factions move
+    // with the real hand-tuned bot (BotPolicy) instead of branching on the learner's own net,
+    // so the tree branches only on the deciding faction's moves and plans against the
+    // opponents it will actually face. `me` is set from the root faction on each decide().
+    private val searchBots : Boolean = sys.env.get("CW_SEARCH_BOTS").contains("1")
+    private var me : Faction = null
+    private def skipOpponents(g : Game, sit0 : Situation, traj : Trajectory) : Situation = {
+        var sit = sit0; var n = 0
+        var going = searchBots
+        while (going) sit match {
+            case Decision(f2, acts2, _) if f2 != me && n < 4000 =>
+                val a = BotPolicy.decide(g, f2, acts2)
+                val (_, next) = g.perform(a.unwrap)
+                traj.observe(g)
+                sit = Engine.advanceToDecision(g, next); n += 1
+            case _ => going = false
+        }
+        sit
+    }
+
     // Convenience: keep the old positional (sims, c, rolloutPolicy) call working.
     def this(sims : Int, c : Double, rolloutPolicy : DecisionPolicy) =
         this(sims, c, RolloutEval(rolloutPolicy))
@@ -238,6 +258,7 @@ class MCTSPolicy(
         val kept = actionsIn.%!(a => isDegenerate(game, a))
         val actions = if (kept.any) kept else actionsIn
         if (actions.num == 1) { lastRootNode = null; return actions.head }
+        me = faction
         val rootContinue : Continue = Ask(faction, actions)
         // Root prior from the policy net (null in value-only/rollout mode). Read-only.
         val root = new Node(faction, actions.num, priorFor(game, faction, actions))
@@ -347,7 +368,7 @@ class MCTSPolicy(
                 val (_, next) = g.perform(choices(childIdx).unwrap)
                 // Track game state for shaped score calculation
                 traj.observe(g)
-                val sit = Engine.advanceToDecision(g, next)
+                val sit = skipOpponents(g, Engine.advanceToDecision(g, next), traj)
 
                 if (node.children(childIdx) == null) {
                     // EXPANSION — first descent down this edge.
