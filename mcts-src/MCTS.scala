@@ -31,6 +31,8 @@ object MCTS {
     val DefaultSims = 60
     // Hard cap on rollout length so a random playout can't run away.
     val RolloutDecisionCap = 4000
+    // Per-node min/max Q normalization in PUCT selection (see Node.bestPUCT). Default off.
+    val QNorm : Boolean = sys.env.get("CW_QNORM").contains("1")
 
     /** A node in the search tree. Holds ONLY statistics — never a game state.
      *  The working game clone is advanced by replaying move indices, so a node
@@ -73,10 +75,28 @@ object MCTS {
         def bestPUCT(c : Double) : Int = {
             val sqrtN = math.sqrt(math.max(1, totalN).toDouble)
             val uni = 1.0 / nChildren
+            // Q NORMALIZATION (CW_QNORM=1, 2026-12-25; SearchProbe showed the raw Q spread
+            // between moves is ~30x smaller than the exploration bonus, so search always
+            // returned the prior's top move). Rescale the visited children's Q to [0,1] by
+            // this node's min/max (MuZero), so real value differences can outvote the prior.
+            // Unvisited children score 0 (the node's worst); a single distinct Q reads 0.5.
+            var qMin = Double.PositiveInfinity; var qMax = Double.NegativeInfinity
+            if (QNorm) {
+                var j = 0
+                while (j < nChildren) {
+                    if (childN(j) > 0) { val q = childW(j) / childN(j); if (q < qMin) qMin = q; if (q > qMax) qMax = q }
+                    j += 1
+                }
+            }
+            val range = qMax - qMin
             var best = 0; var bestV = Double.NegativeInfinity
             var i = 0
             while (i < nChildren) {
-                val q = if (childN(i) > 0) childW(i) / childN(i) else 0.0
+                val q =
+                    if (childN(i) == 0) 0.0
+                    else if (!QNorm) childW(i) / childN(i)
+                    else if (range > 1e-12) (childW(i) / childN(i) - qMin) / range
+                    else 0.5
                 val p = if (prior != null) prior(i) else uni
                 val u = c * p * sqrtN / (1 + childN(i))
                 val score = q + u
