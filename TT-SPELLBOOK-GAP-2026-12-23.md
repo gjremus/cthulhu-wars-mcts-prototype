@@ -36,3 +36,21 @@ class how many decisions offered it vs how often the brain chose it).
   single decision.
 - Both actions have their own kind slot, and the effect features already show "requirement met",
   so this is a learned-preference gap, not missing inputs.
+
+## Test: requirement rule (2026-12-25)
+`CW_REQ_RULE=1` in FocusArena: if a move meets an open requirement (by class for TT's gate and
+Ubbo moves, else by the effect look-ahead), take it; while Ubbo-Sathla is unawakened, never
+sacrifice TT's last High Priest on the map. Same brain, same 36 setups (the arena is seeded).
+
+| | Baseline | With rule |
+|---|---|---|
+| All 6 spellbooks | 0/36 | 12/36 |
+| Spellbooks 1/2/3/4/5/6 | 6/12/13/2/3/0 | 0/3/6/0/15/12 |
+| TT doom avg | 8.4 | 13.6 |
+| TT wins | 0 | 1 |
+| Ubbo still unawakened | 28 | 9 |
+| Start gate not removed | 19 | 0 |
+| Fewer than 3 Elder Signs | 36 | 21 |
+
+The rule overrode the brain about 3 times per game. Spellbooks are mostly fixed; doom is now the gap
+(winning bots reach 35-40, TT 14-29 in its all-6 games).
