@@ -54,3 +54,20 @@ sacrifice TT's last High Priest on the map. Same brain, same 12 setups x 3 (the 
 
 The rule overrode the brain about 3 times per game. Spellbooks are mostly fixed; doom is now the gap
 (winning bots reach 35-40, TT 14-29 in its all-6 games).
+
+## Test: search with the tuned bots as opponents (2026-12-25)
+`CW_SEARCH_BOTS=1`: inside the search, opponents move with the real tuned bots, so the tree
+branches only on TT's moves. 32 simulations per move, same brain. Setups by CW_SEED 1-8; the
+search+rule row includes 17 games run on the PC (seeds 5-6). (Doom averages here are re-parsed;
+the earlier table under-read single-digit doom values, e.g. "doom= 7".)
+
+| Config | Games | TT doom avg | All 6 spellbooks | TT wins |
+|---|---|---|---|---|
+| Greedy | 36 | 11.4 | 0% | 0 |
+| Greedy + rule | 36 | 15.4 | 33% | 1 |
+| Search vs bots | 35 | 10.9 | 0% | 0 |
+| Search vs bots + rule | 52 | 14.9 | 31% | 3 |
+
+At 32 simulations, searching against the real bots adds nothing over greedy play: the value net's
+judgment of positions is too weak for the lookahead to help. The rule is the only gain so far.
+Search games take ~3 min vs ~10 s greedy.
