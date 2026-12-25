@@ -1,6 +1,6 @@
 # TT Leng spellbook gap: diagnosis (2026-12-23)
 
-36 games, brain `checkpoints/Run1tt_stageB`, greedy (no search), TT Leng vs 3 tuned bots, 4 players.
+36 games (12 setups, each played 3 times; dice differ), brain `checkpoints/Run1tt_stageB`, greedy (no search), TT Leng vs 3 tuned bots, 4 players.
 Tool: `cws.FocusArena` (now prints unmet requirements, Elder Sign / ritual counts, and per action
 class how many decisions offered it vs how often the brain chose it).
 
@@ -40,7 +40,7 @@ class how many decisions offered it vs how often the brain chose it).
 ## Test: requirement rule (2026-12-25)
 `CW_REQ_RULE=1` in FocusArena: if a move meets an open requirement (by class for TT's gate and
 Ubbo moves, else by the effect look-ahead), take it; while Ubbo-Sathla is unawakened, never
-sacrifice TT's last High Priest on the map. Same brain, same 36 setups (the arena is seeded).
+sacrifice TT's last High Priest on the map. Same brain, same 12 setups x 3 (the arena is seeded by CW_SEED, default 7).
 
 | | Baseline | With rule |
 |---|---|---|
