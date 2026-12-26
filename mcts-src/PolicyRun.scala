@@ -1302,7 +1302,15 @@ object PolicyRun {
             val saveTraces = traceDir != null && traceDir.trim.nonEmpty
             val batch = selfPlayBatch(sims, gamesPerIter, policy, value, leaguePool.toList, parallel,
                                       saveTraces, Option(traceDir), s"iter$it")
-            val pol   = batch.flatMap(_.targets).toArray    // PolicyTarget (soft move-target)
+            val pol   = {
+                if (eliteFrac >= 1.0) batch.flatMap(_.targets).toArray    // PolicyTarget (soft move-target)
+                else {
+                    val keepN = math.max(1, math.ceil(batch.size * eliteFrac).toInt)
+                    val elite = batch.sortBy(-_.learnerScore).take(keepN)
+                    println(f"   elite filter: policy trains on top $keepN/${batch.size} games (score >= ${elite.last.learnerScore}%.3f; batch mean ${batch.map(_.learnerScore).sum / batch.size}%.3f)")
+                    elite.flatMap(_.targets).toArray
+                }
+            }
             val vals  = batch.flatMap(_.examples).toArray   // Example (dense shaped value)
             val spWins = batch.count(_.hadWinner)           // self-play games that actually FINISHED
             val avgLen = batch.map(_.decisions).sum.toDouble / batch.size
@@ -1374,6 +1382,12 @@ object PolicyRun {
                 val totalGames = perSeatResults.map(_.games).sum
                 lastArenaWR = if (totalGames > 0) totalWins.toDouble / totalGames else 0.0
                 println(f"wins $totalWins%d/${totalGames}%d (${lastArenaWR * 100}%.1f%%) | $arenaExamplesCollected examples trained | traces saved")
+                if (botEps > 0.0) {
+                    if (lastArenaWR >= botEpsStepWR) {
+                        botEps = math.max(0.0, botEps - botEpsStep)
+                        println(f"   easy mode: arena WR ${lastArenaWR * 100}%.1f%% >= ${botEpsStepWR * 100}%.0f%% -> bot random-move rate now ${botEps * 100}%.0f%%")
+                    } else println(f"   easy mode: bot random-move rate stays ${botEps * 100}%.0f%%")
+                }
             }
 
             // CHAMPION LOGIC (2026-08-22): USER DIRECTIVE - use ARENA win rate first, then 0-1 score.
@@ -1636,7 +1650,8 @@ object PolicyRun {
                              // Per-faction shaping-scorecard breakdown: (term-name -> contribution),
                              // the exact components summing to that faction's shaping label. Averaged
                              // across the batch to report WHAT drove the reward this iteration.
-                             val scorecards : Seq[(Faction, Seq[(String, Double)])])
+                             val scorecards : Seq[(Faction, Seq[(String, Double)])],
+                             val learnerScore : Double = 0.0)
 
     // PLATEAU LEVER (c), 2026-07-30 — LEAGUE / PAST-CHECKPOINT OPPONENTS.
     // R13 plateaued: best-checkpoint flat 8 iters (11-18) at 3.51, resolved-game doom stuck
@@ -1684,7 +1699,7 @@ object PolicyRun {
                 // seat passes (identical to today); at 1.0 every seat passes (all bots).
                 val isBot = ((gameIdx * 7 + i * 13) % 100) / 100.0 < botFractionEnv
                 m(f) =
-                    if (isBot) (BotPolicy : DecisionPolicy)
+                    if (isBot) (if (botEps > 0.0) (new EpsBotPolicy(botEps) : DecisionPolicy) else (BotPolicy : DecisionPolicy))
                     else {
                         // Always use the best frozen brain for league opponents
                         val (op, ov) = bestFrozen
@@ -1785,7 +1800,8 @@ object PolicyRun {
         }
 
         new SelfPlayGame(learnerBrain.recorder.toList, vals.toList, winners.nonEmpty, decisions,
-                         metrics, scorecards)
+                         metrics, scorecards,
+                         Outcome.valueShaped(g, winners.toList, learnerSeat, shaping.getOrElse(learnerSeat, 0.0)))
     }
 
     /** DIAGNOSTIC: bootstrap the policy exactly like self-play, then run ONE self-play
@@ -1867,6 +1883,21 @@ object PolicyRun {
         if (e == null || e.trim.isEmpty) 1600
         else try math.max(1, e.trim.toInt) catch { case _ : NumberFormatException => 1600 }
     }
+
+    // EASY-MODE CURRICULUM (2026-12-26, owner's Fix 73 pattern). CW_BOT_EPS=p: each tuned-bot
+    // training opponent plays a uniform-random move with probability p (EpsBotPolicy). After
+    // every arena eval (always vs FULL-strength bots) whose win rate is >= CW_BOT_EPS_STEP_WR
+    // (default 0.10), p drops by CW_BOT_EPS_STEP (default 0.10), down to 0. Default p=0: off.
+    @volatile var botEps : Double = {
+        val e = System.getenv("CW_BOT_EPS")
+        if (e == null || e.trim.isEmpty) 0.0 else try math.max(0.0, math.min(1.0, e.trim.toDouble)) catch { case _ : NumberFormatException => 0.0 }
+    }
+    lazy val botEpsStepWR : Double = sys.env.get("CW_BOT_EPS_STEP_WR").flatMap(v => scala.util.Try(v.trim.toDouble).toOption).getOrElse(0.10)
+    lazy val botEpsStep   : Double = sys.env.get("CW_BOT_EPS_STEP").flatMap(v => scala.util.Try(v.trim.toDouble).toOption).getOrElse(0.10)
+    // ELITE FILTER (2026-12-26). CW_ELITE_FRAC=f in (0,1): the policy head trains only on the
+    // search targets of the top-f games of each batch by the learner's valueShaped score (the
+    // owner's 0-1 score). Value head still trains on every game (it must learn bad positions).
+    lazy val eliteFrac : Double = sys.env.get("CW_ELITE_FRAC").flatMap(v => scala.util.Try(v.trim.toDouble).toOption).filter(f => f > 0.0 && f < 1.0).getOrElse(1.0)
 
     // LEVER #4 density (see selfPlayGame). Default 0.0 = pure self-play (champion unchanged).
     lazy val botFractionEnv : Double = {

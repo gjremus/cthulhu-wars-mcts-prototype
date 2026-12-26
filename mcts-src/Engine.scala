@@ -259,6 +259,17 @@ object BotPolicy extends DecisionPolicy {
         Host.askFaction(game, Ask(faction, actions))
 }
 
+/** "Easy mode" tuned bot for curriculum training: with probability `eps` a uniform-random
+ *  legal move, otherwise the tuned bot's move. Training opponents only; arena measurement
+ *  always uses the full-strength BotPolicy. Set via CW_BOT_EPS in PolicyRun selfplay. */
+final class EpsBotPolicy(eps : => Double) extends DecisionPolicy {
+    def decide(game : Game, faction : Faction, actions : $[Action]) : Action = {
+        val e = eps
+        if (e > 0.0 && actions.num > 1 && random() < e) RandomPolicy.decide(game, faction, actions)
+        else BotPolicy.decide(game, faction, actions)
+    }
+}
+
 /** Uniform-random over legal actions — the weakest baseline / sanity check. */
 object RandomPolicy extends DecisionPolicy {
     def decide(game : Game, faction : Faction, actions : $[Action]) : Action =
