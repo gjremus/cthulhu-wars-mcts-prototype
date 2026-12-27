@@ -1147,6 +1147,7 @@ object PolicyRun {
                     iters : Int, gamesPerIter : Int, arenaEvery : Int) : Unit = {
         // --- 0. BOOTSTRAP both heads from the bots (proven competent start) ----------
         println("========== SELF-PLAY POLICY IMPROVEMENT ==========")
+        if (!sys.env.get("CW_FRESH").exists(v => v == "1" || v.equalsIgnoreCase("true"))) Checkpoint.preloadVocab()
         println(f"bootstrap: $bootGames bot games -> clone policy + value; then $iters self-play iterations of $gamesPerIter games (sims=$sims)\n")
         val tb = System.nanoTime()
         val games = collectBoth(bootGames, parallel)

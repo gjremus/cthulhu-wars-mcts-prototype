@@ -182,6 +182,16 @@ object Checkpoint {
         }
     }
 
+    /** Load the saved action-kind vocabulary BEFORE any action is encoded in this JVM, so
+     *  examples built before the checkpoint is loaded (e.g. selfplay's bootstrap anchor corpus)
+     *  use the same kind slots as the saved net. Without this the anchor examples were encoded
+     *  first-seen and then trained against a net whose slots mean other kinds (2026-12-27). */
+    def preloadVocab() : Unit = {
+        val f = new File(policyFile.getParentFile, "best.kinds")
+        val n = ActionFeatures.loadVocab(f)
+        if (n >= 0) println(s"preloaded action-kind vocabulary before bootstrap: $n kinds from $f")
+    }
+
     def metaLine : String = if (metaFile.exists) Source.fromFile(metaFile).getLines().mkString(" ").trim else "(no meta)"
 
     /** The score recorded in the on-disk checkpoint's meta, or None. Used to seed the
