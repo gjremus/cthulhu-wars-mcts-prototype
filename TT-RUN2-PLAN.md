@@ -77,3 +77,11 @@ for tests only.
   from Windows into WSL) and would have started without the TT brain. I killed it before any
   training and relaunched with a script copied byte-for-byte (md5 1f68b949). The 16-game
   bootstrap was running.
+- 2026-12-27 16:00: attempt 1 OOM-killed by the WSL kernel after ~1 h, during the iter-0 baseline arena
+  (java RSS 3.6 GB; WSL has 7.8 GB; a leftover sbt server from the compile was likely also resident). No training happened.
+  Relaunched 17:29 with -Xmx4g, sbt servers stopped first, and trace spam filtered from the log (script md5 5d68986b).
+- 2026-12-27: found a bug in selfplay. The bootstrap anchor corpus was encoded before the checkpoint's
+  action-kind vocabulary loaded ("WARNING: loading kind vocab after N kinds"), so every round's anchor pass
+  trained on mismatched kind slots. Run1tt_selfplay had it too. Fixed in commit 7047ed5b (Checkpoint.preloadVocab).
+  The running attempt 2 does not have the fix. It must be restarted from a fresh copy of Run1tt_stageB once the
+  owner approves bringing 7047ed5b onto the PC.
