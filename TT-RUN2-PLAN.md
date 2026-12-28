@@ -85,3 +85,8 @@ for tests only.
   trained on mismatched kind slots. Run1tt_selfplay had it too. Fixed in commit 7047ed5b (Checkpoint.preloadVocab).
   The running attempt 2 does not have the fix. It must be restarted from a fresh copy of Run1tt_stageB once the
   owner approves bringing 7047ed5b onto the PC.
+- 2026-12-27 17:49: 7047ed5b merged on the PC (owner approved), rebuilt, restarted from a fresh copy of Run1tt_stageB.
+  The log shows "preloaded action-kind vocabulary before bootstrap: 273 kinds". The remaining warning is the harmless second load.
+- 2026-12-27 18:09: the owner restarted WSL to raise its memory to 12 GB (plus 8 GB swap). The PC session relaunched
+  the run with `brain.sh start`. The checkpoint is still the untouched 17:49 copy, so it restarts cleanly with the vocab fix
+  (now attempt 3 overall). Status: C:\Users\Public\Documents\CWO-pipeline-handoff\brain-status.txt, refreshed every 15 min.
