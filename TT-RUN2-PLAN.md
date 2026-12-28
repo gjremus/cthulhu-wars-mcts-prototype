@@ -193,3 +193,14 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   to the baselines). The "easy mode" line appears only after an arena, the first at round 2. Pace: about 2.7 h per round
   plus about 1.5 h per arena, so round 10 is about 35 h out and 50 rounds about 6 days. The owner gets options at the
   round-2 arena (around 02:00) rather than a change now.
+- 2026-12-28 09:58: run stopped (owner approved) during round 5, before it trained on that round. All 19 finished round-5
+  games had given TT 6 free spellbooks at the first move, other tribes' books included: the shared TT library was
+  left empty across the parallel games, and empty reads as all 12 books. The 128 self-play traces of rounds 1-4 show none
+  of this. Results so far: arena wins 0% at rounds 0, 2 and 4; self-play spellbooks 2.8, 3.0, 3.2, 3.3; doom about 16-17.
+- 2026-12-28: fixed on branch `claude/per-game-faction-state` (97f030cf, engine patch 0003). DS, TS and TT state is now per
+  game. Tests: PerGameStateTest passes; 60 recorded games replay identically on the old and new builds; a 2-round
+  selfplay smoke run with DS, TS and GC as opponents finished with no illegal books.
+- 2026-12-28: restarted from the round-4 brain (owner approved), same settings and opponents. Round numbers start again
+  at 1. Build: `~/cwo/brain-builds/97f030cf` (frozen copy). Traces: `arena-traces/Run2tt_deep-restart1`. Old log:
+  `~/cwo/logs/run2tt-deep-rounds1-4.log`. Round-2 champion and round-4 files: `checkpoints/Run2tt_deep-after-round4`.
+  DS and TS are ready to join the opponent pool, but are not in it: that is the owner's decision.
