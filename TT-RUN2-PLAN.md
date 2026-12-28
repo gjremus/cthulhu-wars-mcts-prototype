@@ -129,6 +129,37 @@ or the settings goes to the owner first.
 bots with no rules on (gates, doom, spellbooks, all-6 rate, wins), toward the target of all 6
 spellbooks and more than 10% wins.
 
+## Scoped, not started: per-game DS/TS/TT state (so DS and TS can join the opponent pool)
+
+Scoped 2026-12-27. Needs the owner's go-ahead. Do not restart the current run for it.
+
+The search's cloner shares every Scala `object` by reference, and `new Game()` resets these objects' vars.
+So a var on an object is shared by every MCTS copy and by all 8 parallel games, and each new game wipes it
+for the games already running.
+- **DS** (`object DS`, FactionDS.scala): chaosGateRegions, azathothTrack, azathothDieRoll, startingDecided.
+  About 88 references.
+- **TS** (`object TSExpansion`, FactionTS.scala): shepherdDoneThisGather, pgrLastFaction, pureDHRitualsDone,
+  pureDHMarkerIndices, graspingDeadRemaining, graspingDeadFought, graspingDeadActive. About 32 references.
+- **TT itself** (`object TTExpansion`): ttActiveLibrary, the tribe's 6-book library. It is reset to empty
+  (which reads as all 12 books) by every new game and set again at that game's tribe pick. All Run2tt_deep
+  games are Leng, so it is only wrong in the brief window between a new game's start and its tribe pick.
+  It would be badly wrong with mixed tribes.
+- **Bot-only** (BotGateLockout, BotTB*MoveLockout; Bot3.lastEval, which is only written): these affect the
+  BB/TT/TB bots, none of which is an opponent now. Fix them before those bots play in parallel.
+- **UI-only** (overlay.scala, web, HRF): not used in brain games. Leave them alone.
+
+Fix: move each var onto `Game`, as was already done for TT's ttDarkRitualsFlipped and friends, and pass
+`game` where it is read. TT's `Faction.library` has no Game in scope, so filter with the game's library where
+books are offered (Game.scala ~5429), and check the 23 `.library` users (Shaping, GameMetrics, Evaluator,
+ActionFeatures among them). Then test:
+1. After an MCTS search, the real game's DS/TS/TT state is unchanged.
+2. Two concurrent DS/TS games stay independent.
+3. A short selfplay smoke run with CW_OPPONENTS including DS and TS completes.
+Then add DS and TS to defaultOpponents (SelfPlay.scala), applied at the next run restart.
+
+Effort: one focused session. Open question for the owner: also make the same change in the live game's
+engine, so the two engine copies don't drift apart (that means a game deploy).
+
 ## Progress log
 - 2026-12-27: launched on the PC. The first attempt had empty path variables (shell escaping
   from Windows into WSL) and would have started without the TT brain. I killed it before any
