@@ -90,3 +90,7 @@ for tests only.
 - 2026-12-27 18:09: the owner restarted WSL to raise its memory to 12 GB (plus 8 GB swap). The PC session relaunched
   the run with `brain.sh start`. The checkpoint is still the untouched 17:49 copy, so it restarts cleanly with the vocab fix
   (now attempt 3 overall). Status: C:\Users\Public\Documents\CWO-pipeline-handoff\brain-status.txt, refreshed every 15 min.
+- 2026-12-27 19:33: healthy at 1 h 24 min (RSS 2.7 GB of 12 GB, no swap, no OOM). The iter-0 baseline arena finished:
+  0/13 games won by TT, logged as "TT:0/13(d12)". Only 13 of the 16 games were counted, and the d12 figure has not been
+  read from the per-game lines yet. That is expected before any training. Round 1 is now playing (32 games at 640 sims);
+  no "elite filter" or "easy mode" line yet, and the checkpoint is still the 17:49 copy.
