@@ -94,3 +94,7 @@ for tests only.
   0/13 games won by TT, logged as "TT:0/13(d12)". Only 13 of the 16 games were counted, and the d12 figure has not been
   read from the per-game lines yet. That is expected before any training. Round 1 is now playing (32 games at 640 sims);
   no "elite filter" or "easy mode" line yet, and the checkpoint is still the 17:49 copy.
+- 2026-12-27 20:45: healthy at 2 h 36 min (RSS 2.7 GB, no swap, no OOM). Round 1 is still playing; no checkpoint saved yet.
+  Round 1 has taken at least ~1 h so far, so the full 50 rounds may run far longer than one per hour. The real round
+  time is measured when round 1 ends, and the plan is revisited if it makes the 10-round check impractical. The status
+  view's log tail is flooded by [CARNAGE-TRACE] lines, which the launch filter does not drop.
