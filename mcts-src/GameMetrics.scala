@@ -54,7 +54,7 @@ object GameMetrics {
         val reqs = f.requirements(g.options)
         val achieved  = reqs.filterNot(p.needs).map(_.text).toList
         val remaining = reqs.filter(p.needs).map(_.text).toList
-        val sbs  = f.library.filter(sb => p.spellbooks.has(sb)).map(_.name).toList
+        val sbs  = f.library(g).filter(sb => p.spellbooks.has(sb)).map(_.name).toList
         val goos = p.goos.factionGOOs.map(_.uclass.name).distinct.toList
         val rituals = g.ritualHistory.count(_ == f)
         val es   = p.es.num + p.revealed.num

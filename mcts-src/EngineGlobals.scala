@@ -4,6 +4,10 @@ import java.lang.reflect.{Field, Modifier}
 
 // Per-game state the ENGINE keeps on global objects instead of on Game.
 //
+// Since engine patch 0003 the DS, TS and TT state below lives on Game, so this guard is only a
+// backstop for whatever singleton vars remain. It is not thread-safe: with games in parallel,
+// restoring can overwrite a value another game has just set. Fix new cases on Game instead.
+//
 // Cloning.copy deep-copies a Game, but Faction and Expansion objects are singletons that the
 // copy shares with the real game (Cloning does not clone Faction instances; Expansions are
 // Scala objects). Some of them hold per-game vars: TTExpansion (Fulmination / Ubbo-Sathla /

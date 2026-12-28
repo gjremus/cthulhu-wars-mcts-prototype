@@ -23,9 +23,5 @@ object EngineCompat {
 
     implicit class GameCompatOps(val g : Game) extends AnyVal {
         def phase : Int = phaseOf(g)
-        // DS state lives on the DS singleton in the stock engine (reset by new Game()).
-        // NB: a reflection clone of Game does NOT copy it - see TT-BRAIN-PLAN-REVIEW A4.
-        def chaosGateRegions : $[Region] = DS.chaosGateRegions
-        def azathothTrack : Int = DS.azathothTrack
     }
 }

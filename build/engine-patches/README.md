@@ -22,9 +22,8 @@ The fix moves the four mid-game flags onto `Game` (`game.ttDarkRitualsFlipped`,
 resets `TTExpansion.ttActiveLibrary` in the `Game` constructor, as is already done for DS.
 `Faction.library` has no `Game` in scope, and the library is fixed once the tribe is chosen.
 
-Still singleton-held (not patched): `DS.chaosGateRegions/azathothTrack/...` and
-`TSExpansion.*`. These are reset per `Game` but shared by MCTS clones, so DS and TS are kept
-out of the default `CW_FOCUS` opponent pool. `solo/HB/` (separate homebrew copy) is not touched.
+Resetting `ttActiveLibrary` in the constructor turned out to be harmful with parallel games;
+0003 replaces it and moves the DS and TS state too. `solo/HB/` (separate homebrew copy) is not touched.
 
 ## 0002-serialize-zero-param-case-class.patch
 `Serialize.parseExpr` reads a zero-argument call `X()` by looking up an object named `X`
@@ -35,3 +34,22 @@ and doom for that spellbook fails to load, live undo/reload included (TT corpus 
 at action 437). The fix skips companion objects, which are `AbstractFunction0`, so the
 existing fallback builds the case class. `tt-corpus/tools/era-extract.sh` applies the same
 one-line fix to the old engine versions it builds.
+
+## 0003-ds-ts-tt-per-game-state.patch
+Moves the rest of the per-game state off the engine's singletons and onto `Game`:
+- DS: `azathothTrack`, `azathothDieRoll`, `chaosGateRegions`, `dsStartingDecided`.
+- TS: `shepherdDoneThisGather`, `pgrLastFaction`, `pureDHRitualsDone`, `pureDHMarkerIndices`,
+  `graspingDeadRemaining`, `graspingDeadFought`, `graspingDeadActive`.
+- TT: `ttActiveLibrary` is gone. `Faction.baseLibrary` is the printed list and
+  `Faction.library(implicit game)` is the books in play. TT's come from `game.ttTribe` once
+  `game.ttTribePicked` is set (`ttTribeChosen` is already true while the question is asked).
+
+Why it mattered: self-play runs 8 games in parallel. `new Game()` in one game emptied the TT library
+for all of them, and `EngineGlobals.guarded` could then restore the empty value after another game
+had set it. An empty library reads as all 12 books, so `CheckSpellbooks` gave TT 6 free books,
+other tribes' included. In Run2tt_deep all 19 finished games of round 5 were affected (2026-12-28).
+
+Test: `runMain cws.PerGameStateTest`. The live engine is getting the same change with the same
+names; when `ENGINE_COMMIT` moves to a commit that has it, delete 0001 and 0003.
+The browser-only files (`CthulhuWarsSolo.scala`, `overlay.scala`) are not patched, as the harness
+does not compile them.

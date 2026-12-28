@@ -59,8 +59,9 @@ object SelfPlay {
     // factions that are clone-safe on the stock engine), shuffled with SimRunner's seating
     // rule, on the matching Earth map. The brain plays ONLY the focus seat (brainSeats);
     // the opponents are their hand-tuned bots. Unset -> the old fixed base-4 game.
-    // DS and TS are left out of the default pool: their state lives on engine singletons
-    // (DS.chaosGateRegions, TSExpansion.*) that MCTS clones share with the real game.
+    // DS and TS are clone-safe since engine patch 0003 (their state moved onto Game), but are not in
+    // the default pool yet: adding them changes the opponents of a run, which is the owner's call.
+    // CW_OPPONENTS=GC,...,DS,TS includes them.
     def focusFaction : Option[Faction] =
         sys.env.get("CW_FOCUS").map(_.trim).filter(_.nonEmpty).map(c => Serialize.parseFaction(c).getOrElse(sys.error("CW_FOCUS: unknown faction " + c)))
     def brainSeats : $[Faction] = focusFaction.map(f => $(f)).getOrElse(fixedSeating)

@@ -484,7 +484,7 @@ final class Trajectory(factions : $[Faction]) {
                 (p.oncePerGame ++ p.oncePerTurn ++ p.oncePerRound ++ p.oncePerAction ++ p.oncePerBattle).toList.toSet
             val newlyUsed = nowCd.diff(onCooldown(f))
             newlyUsed.foreach { sb =>
-                if (f.library.contains(sb)) sbUses(f) = sbUses(f) + 1     // faction spellbook use
+                if (f.library(g).contains(sb)) sbUses(f) = sbUses(f) + 1     // faction spellbook use
                 else                        powerUses(f) = powerUses(f) + 1 // innate / GOO power use
             }
             onCooldown(f) = nowCd

@@ -179,7 +179,7 @@ object ActionFeatures {
         // to the deciding faction's library slot; the first ints become numeric slots.
         var regionsSeen = 0
         var intsSeen = 0
-        val lib = me.library
+        val lib = me.library(game)
         def sbSlot(sb : Spellbook) : Int = { val i = lib.indexOf(sb); if (i >= 0 && i < SBSLOTS) i else -1 }
 
         def markRegion(r : Region) : Unit = {
