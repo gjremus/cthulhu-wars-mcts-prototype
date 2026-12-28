@@ -72,6 +72,63 @@ for tests only.
 6. **Nothing changed silently:** no reward edits, no rules, no change to these settings without
    the owner.
 
+## Handoff: running this from a session on the PC (written 2026-12-27 21:00 CST)
+
+The owner is moving the monitoring of this run from the cloud session to a Claude Code session started
+inside WSL Ubuntu with `claude remote-control`, in `/home/gjrem/cwo/cthulhu-wars-mcts-prototype`.
+Start here.
+
+**Your job:** follow this plan. At every status check, report against "Checks that it is working" and
+add an entry to the progress log below (commit and push to `claude/tt-corpus-and-generalist-plan`).
+Apply the stop-and-rethink rule at round 10. Make no silent changes: any change to the run, the code
+or the settings goes to the owner first.
+
+**First steps:**
+1. `git fetch --no-tags origin claude/tt-corpus-and-generalist-plan`, then show the owner the new commit
+   id and `git diff --stat HEAD <sha>`. The commits after 7047ed5b only touch this file. Merge by sha
+   (`git merge --ff-only <sha>`) only after the owner says so. Never `git pull`.
+2. Do not restart, kill or rebuild the running job. Merging this doc-only change does not affect it.
+
+**The run as of handoff:**
+- PID 613 (`java ... cws.PolicyRun selfplay 16 1 256 par 0.0001 640 16 50 32 2`), started 18:09 CST by
+  `~/cwo/brain-tools/brain.sh start`, which runs `~/cwo/run2tt-deep.sh`.
+- Settings: CW_FOCUS=TT CW_TT_TRIBE=Leng CW_PLAYERS=4 CW_KIND_SLOTS=256 CW_EFFECTS=1 CW_QNORM=1
+  CW_BOT_FRACTION=1 CW_BOT_EPS=0.3 CW_ELITE_FRAC=0.5 CW_RUNTAG=Run2tt_deep, -Xmx4g.
+- Log: `~/cwo/logs/run2tt-deep.log`. Checkpoints: `checkpoints/Run2tt_deep/` (still the 17:49 stageB copy
+  until round 1 saves). Arena traces: `arena-traces/Run2tt_deep/`.
+- The iter-0 baseline arena is done: `>>> overall 0/13 = 0% | TT:0/13(d12)`. Read its per-game lines
+  for doom and spellbooks and compare with the baselines above (10.8 doom, 2.8 spellbooks).
+- Round 1 (32 games at 640 sims) was still running at 20:45. **First thing to measure:** how long a
+  round takes. If it is over ~1.5 h, the 10-round check is a day or more away. Tell the owner and give
+  options (fewer games per round, fewer sims, fewer rounds) rather than changing anything.
+- Machine: WSL has 12 GB plus 8 GB swap. The run sits at about 2.7 GB RSS.
+
+**What to look for in the log** (filter out trace spam with
+`grep -av -E '^\[(FB-TRACE|BG-MENU-TRACE|WW-ANYTIME|CARNAGE-TRACE)'`):
+- `elite filter: policy trains on top K/N games` and `easy mode: ...` every round. If either is
+  missing, the new code isn't running.
+- `>>> overall` arena lines every 2 rounds. Track doom, spellbooks, gates held and wins.
+- New `best.*` files in the checkpoint folder whenever the net beats the best-bar.
+- OOM or kill messages: `dmesg | grep -i -E 'oom|killed process'`.
+
+**Known issues:**
+- The launch script's log filter does not drop `[CARNAGE-TRACE]` lines. Add that at the next restart
+  (with the owner's OK); it is not worth a restart on its own.
+- `brain.sh status` prints the last 40 log lines unfiltered, so the trace spam hides progress there.
+
+**Rules that stay in force (see also CLAUDE.md):**
+- This is a learning brain. Add no hand-coded play rules. CW_REQ_RULE, CW_GATE_RULE and CW_SEARCH_BOTS
+  are test-only switches.
+- The training reward is the owner's Shaping.scala / Outcome.valueShaped. Never propose "adding partial
+  credit". Tune it only with the owner.
+- Don't touch the CWO pipeline's sbt processes or game builds. Avoid starting brain builds during a deploy.
+- Commit only to `claude/...` branches. No PRs unless asked. Put no model names in commits.
+- The repo is public: no player names from game logs, and no admin tokens.
+
+**Next phases after training** (from "The plan" above): measure with FocusArena against full-strength
+bots with no rules on (gates, doom, spellbooks, all-6 rate, wins), toward the target of all 6
+spellbooks and more than 10% wins.
+
 ## Progress log
 - 2026-12-27: launched on the PC. The first attempt had empty path variables (shell escaping
   from Windows into WSL) and would have started without the TT brain. I killed it before any
@@ -98,3 +155,4 @@ for tests only.
   Round 1 has taken at least ~1 h so far, so the full 50 rounds may run far longer than one per hour. The real round
   time is measured when round 1 ends, and the plan is revisited if it makes the 10-round check impractical. The status
   view's log tail is flooded by [CARNAGE-TRACE] lines, which the launch filter does not drop.
+- 2026-12-27 21:00: handoff section added. Monitoring is moving to a Claude Code session on the PC (WSL, remote-control).
