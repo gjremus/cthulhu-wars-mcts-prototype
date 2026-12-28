@@ -209,3 +209,5 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   stop at the same points as before; the differences inspected are live rule changes (Brain Cylinder carry prompt in
   950, Librarian areas in 512) or a memory address in a prompt (662). The harness builds on old engines again: 480, 491
   and 1006 extract on their own engines. The running job is not affected: it uses its own frozen 97f030cf build.
+- 2026-12-28 14:00: brain branch moved to Homebrew v2.725 (86799612; the Librarian may also go to the Moon when BB plays).
+  PerGameStateTest passes; 59 of 60 recorded games replay identically to v2.724, and 662 differs as it always does.
