@@ -156,3 +156,9 @@ spellbooks and more than 10% wins.
   time is measured when round 1 ends, and the plan is revisited if it makes the 10-round check impractical. The status
   view's log tail is flooded by [CARNAGE-TRACE] lines, which the launch filter does not drop.
 - 2026-12-27 21:00: handoff section added. Monitoring is moving to a Claude Code session on the PC (WSL, remote-control).
+- 2026-12-27 22:45: round 1 done in 9879 s (2.7 h). 26/32 games finished (avg 466 moves). Elite filter working:
+  the policy trained on the top 16/32 (score >= 0.325, batch mean 0.395). Value confidence went from 47% to 54%.
+  Saved as champion at 21:55 (score 0.305, self-play doom 17.2; that is against 30%-random bots, so not comparable
+  to the baselines). The "easy mode" line appears only after an arena, the first at round 2. Pace: about 2.7 h per round
+  plus about 1.5 h per arena, so round 10 is about 35 h out and 50 rounds about 6 days. The owner gets options at the
+  round-2 arena (around 02:00) rather than a change now.
