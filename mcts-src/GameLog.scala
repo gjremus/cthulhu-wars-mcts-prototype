@@ -359,7 +359,11 @@ object GameLog {
                     if (error.isEmpty) onDecision(new DecisionPoint(g, faction, choices, idx, i))
                 }
                 if (error.isEmpty) {
-                    cont = g.perform(a)._2
+                    val after = i + 1
+                    EngineCompat.setReplayNext(g, () => actions.iterator.drop(after)
+                        .map(s => ser.parseAction(s.replace("&gt;", ">").replace("&lt;", "<")))
+                        .find(x => !x.isVoid && !x.isOutOfTurn).map(_.unwrap))
+                    try cont = g.perform(a)._2 finally EngineCompat.setReplayNext(g, () => None)
                     i += 1
                 }
             } catch {

@@ -32,6 +32,7 @@ Compile / unmanagedSources ++= {
     val stubs = baseDirectory.value / "engine-stubs"
     Seq(
         (stubs / "JvmStubs.scala")       -> !text.contains("object Overlays"),
+        (baseDirectory.value / "engine-tests" / "PerGameStateTest.scala") -> text.contains("ttTribePicked"),
         (stubs / "JsStub.scala")         -> text.contains("scala.scalajs"),
         (stubs / "LiveValuesStub.scala") -> (soloDir / "LiveValues.scala").exists
     ).collect { case (f, true) => f } ++ engine

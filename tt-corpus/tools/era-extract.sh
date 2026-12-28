@@ -56,7 +56,7 @@ build() {  # build the harness against engine commit $1 -> $EB_ROOT/<sha9>/cp.tx
     sed -i 's|case EApply(f, params) if params.none => parseSymbol(f).getOrElse(|case EApply(f, params) if params.none => parseSymbol(f).filterNot(_.isInstanceOf[scala.runtime.AbstractFunction0[_]]).getOrElse(|' $D/solo/Serialize.scala
     ln -sfn "$ROOT/mcts-src" $D/mcts-src
     cp "$ROOT/build/build.sbt" $D/build/; rm -rf $D/build/project $D/build/engine-stubs
-    cp -r "$ROOT/build/project" "$ROOT/build/engine-stubs" $D/build/; rm -rf $D/build/project/target $D/build/project/project
+    cp -r "$ROOT/build/project" "$ROOT/build/engine-stubs" "$ROOT/build/engine-tests" $D/build/; rm -rf $D/build/project/target $D/build/project/project
     # Engines whose Host.scala names test bots that are not in solo/: leave Host out, stub askFaction
     if grep -q "TestBotGC" $D/solo/Host.scala 2>/dev/null && ! grep -q "object TestBotGC" $D/solo/*.scala; then
         sed -i 's/val jsSpecific = Set(/val jsSpecific = Set("Host.scala",/' $D/build/build.sbt

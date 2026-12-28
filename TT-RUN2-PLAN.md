@@ -204,3 +204,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   at 1. Build: `~/cwo/brain-builds/97f030cf` (frozen copy). Traces: `arena-traces/Run2tt_deep-restart1`. Old log:
   `~/cwo/logs/run2tt-deep-rounds1-4.log`. Round-2 champion and round-4 files: `checkpoints/Run2tt_deep-after-round4`.
   DS and TS are ready to join the opponent pool, but are not in it: that is the owner's decision.
+- 2026-12-28 12:00: brain branch moved to the live engine, Homebrew v2.724 (4a263a1f), which now has the per-game DS, TS
+  and TT state itself; patches 0001 and 0003 dropped, 0002 kept (JVM only). PerGameStateTest passes. 60 recorded games
+  stop at the same points as before; the differences inspected are live rule changes (Brain Cylinder carry prompt in
+  950, Librarian areas in 512) or a memory address in a prompt (662). The harness builds on old engines again: 480, 491
+  and 1006 extract on their own engines. The running job is not affected: it uses its own frozen 97f030cf build.

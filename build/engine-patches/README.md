@@ -5,7 +5,11 @@ patches in order with `patch -p1`. Set `CW_NO_ENGINE_PATCHES=1` to build the sto
 They are harness-side until they are merged into the fork. Once one is merged and
 `ENGINE_COMMIT` moves past it, delete the patch.
 
-## 0001-tt-per-game-state.patch
+## Merged upstream: 0001 and 0003 (per-game DS, TS and TT state)
+Dropped when `ENGINE_COMMIT` moved to Homebrew v2.724, which has the same change (v2.723, e37a5465).
+Kept here for the reasons behind it. Test: `runMain cws.PerGameStateTest` (`build/engine-tests`).
+
+### 0001-tt-per-game-state.patch
 `TTExpansion` (FactionTT.scala) kept per-game state on a global object:
 `darkRitualsFlipped`, `ttUbboEverAwakened`, `ttUbboFulminated`, `ttFulminationPending`,
 `ttActiveLibrary`. `new Game()` reset the DS and TS singletons but not these. Consequences:
@@ -30,12 +34,13 @@ Resetting `ttActiveLibrary` in the constructor turned out to be harmful with par
 first. For a zero-parameter **case class** such as `TIPayPowerDoomMainAction()`, that
 lookup finds the case class's companion object. The parser returns the companion, and
 `parseAction` then fails with a ClassCastException. Every game where Tindalos paid power
-and doom for that spellbook fails to load, live undo/reload included (TT corpus game 934,
-at action 437). The fix skips companion objects, which are `AbstractFunction0`, so the
+and doom for that spellbook fails to load on the JVM (TT corpus game 934, at action 437).
+The live browser client is not affected: the CWO session loaded game 947, which has this
+action, without errors. So the patch stays here and is not needed upstream. The fix skips companion objects, which are `AbstractFunction0`, so the
 existing fallback builds the case class. `tt-corpus/tools/era-extract.sh` applies the same
 one-line fix to the old engine versions it builds.
 
-## 0003-ds-ts-tt-per-game-state.patch
+### 0003-ds-ts-tt-per-game-state.patch
 Moves the rest of the per-game state off the engine's singletons and onto `Game`:
 - DS: `azathothTrack`, `azathothDieRoll`, `chaosGateRegions`, `dsStartingDecided`.
 - TS: `shepherdDoneThisGather`, `pgrLastFaction`, `pureDHRitualsDone`, `pureDHMarkerIndices`,
@@ -48,8 +53,3 @@ Why it mattered: self-play runs 8 games in parallel. `new Game()` in one game em
 for all of them, and `EngineGlobals.guarded` could then restore the empty value after another game
 had set it. An empty library reads as all 12 books, so `CheckSpellbooks` gave TT 6 free books,
 other tribes' included. In Run2tt_deep all 19 finished games of round 5 were affected (2026-12-28).
-
-Test: `runMain cws.PerGameStateTest`. The live engine is getting the same change with the same
-names; when `ENGINE_COMMIT` moves to a commit that has it, delete 0001 and 0003.
-The browser-only files (`CthulhuWarsSolo.scala`, `overlay.scala`) are not patched, as the harness
-does not compile them.

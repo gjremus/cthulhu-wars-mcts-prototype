@@ -16,7 +16,7 @@ import hrf.colmat._
 object FocusArena {
     def variantOf(g : Game, f : Faction) : String = f match {
         case TT =>
-            val lib = TT.library(g)
+            val lib = EngineCompat.libraryOf(g, TT)
             if (lib.has(Fulmination) || lib.has(DarkRituals)) "Leng"
             else if (lib.has(Doomsday)) "Sarkomand"
             else if (lib.has(Idolatry)) "Tsang"
