@@ -211,3 +211,6 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   and 1006 extract on their own engines. The running job is not affected: it uses its own frozen 97f030cf build.
 - 2026-12-28 14:00: brain branch moved to Homebrew v2.725 (86799612; the Librarian may also go to the Moon when BB plays).
   PerGameStateTest passes; 59 of 60 recorded games replay identically to v2.724, and 662 differs as it always does.
+- 2026-12-28 15:10: brain branch moved to Homebrew v2.726 (fc389e8d; "reveal all" Elder Signs with none left no longer
+  loops forever). PerGameStateTest passes; 59 of 60 recorded games replay identically to v2.725, 662 as always.
+  The running job's 97f030cf build still has that loop; its log shows no crash so far.
