@@ -229,3 +229,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   (182cbab7), traces `arena-traces/Run2tt_deep-restart2`, backup `checkpoints/Run2tt_deep-restart1-round3`. About an hour
   of round 4 (10 games) was dropped. Restart1 self-play, games with all 6 books / wins of 32: round 1 2/2, round 2 5/4,
   round 3 6/5. Before the restart a short training check on a copy ran to the end with the new arena.
+- 2026-12-29 02:29: first full-brain arena of the restarted run (round-3 brain, 640 sims, 16 games, full-strength bots):
+  all 6 books 2/16, wins 0, 4.00 spellbooks, 14.3 doom. Plan baseline (64 sims, 20 games): 0/20, 2.80, 10.8.
+- 2026-12-29 04:30: SimsProbe, round-3 brain, 131 decisions with 3+ options, compared with one 640-sim search:
+  a second 640 picks the same move 86.3% (TV 0.108, regret 0.00015); 320 picks it 75.6% (TV 0.205, regret 0.00027).
+  1 doom = 0.005. 320 takes 49% of the time. Stopped after 6 of 9 games to free cores. Not adopted: owner's decision.
