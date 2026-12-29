@@ -214,3 +214,6 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-28 15:10: brain branch moved to Homebrew v2.726 (fc389e8d; "reveal all" Elder Signs with none left no longer
   loops forever). PerGameStateTest passes; 59 of 60 recorded games replay identically to v2.725, 662 as always.
   The running job's 97f030cf build still has that loop; its log shows no crash so far.
+- 2026-12-28 18:20: brain branch moved to Homebrew v2.727 (64220899; adds the Primeval map with Glaciers). Glacier state
+  is on `Game`, so search clones copy it; the brain's inputs do not describe Glaciers and it has never trained there.
+  PerGameStateTest passes; 59 of 60 recorded games replay identically to v2.726, 662 as always.
