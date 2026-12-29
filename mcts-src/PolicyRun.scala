@@ -1145,6 +1145,10 @@ object PolicyRun {
     def runSelfPlay(bootGames : Int, bootEpochs : Int, hidden : Int, lr : Double,
                     parallel : Boolean, sims : Int, perSeat : Int,
                     iters : Int, gamesPerIter : Int, arenaEvery : Int) : Unit = {
+        // CW_ARENA_SIMS: simulations per move in the arenas, when self-play uses a different number, so
+        // arena results stay comparable. Default: the same as self-play.
+        val arenaSims = sys.env.get("CW_ARENA_SIMS").map(_.trim.toInt).getOrElse(sims)
+        println(s"simulations per move: self-play $sims, arena $arenaSims")
         // --- 0. BOOTSTRAP both heads from the bots (proven competent start) ----------
         println("========== SELF-PLAY POLICY IMPROVEMENT ==========")
         if (!sys.env.get("CW_FRESH").exists(v => v == "1" || v.equalsIgnoreCase("true"))) Checkpoint.preloadVocab()
@@ -1218,7 +1222,7 @@ object PolicyRun {
         // baseline arena BEFORE any self-play improvement (this is the combined-run result)
         println("-- arena @ iter 0 (bootstrap only, = combined run) --")
         reportPerSeat(Arena.evaluatePerSeatBrain(
-            () => new MCTSPolicy(sims = sims, leaf = PolicyValueEval(policy, value)), perSeat))
+            () => new MCTSPolicy(sims = arenaSims, leaf = PolicyValueEval(policy, value)), perSeat))
         println()
 
         // ANTI-COLLAPSE #1 — ANCHOR (user directive 2026-07-28). Self-play was PEAKING at
@@ -1377,7 +1381,7 @@ object PolicyRun {
                 val iterTag = f"iter$it%02d"
                 val perSeatResults = SelfPlay.brainSeats.toList.map { seat =>
                     val (examples, result) = Arena.evaluateWithExamplesAndTraces(
-                        () => new MCTSPolicy(sims = sims, leaf = PolicyValueEval(policy, value)), perSeat, Set(seat), iterTag)
+                        () => new MCTSPolicy(sims = arenaSims, leaf = PolicyValueEval(policy, value)), perSeat, Set(seat), iterTag)
                     // Train value net on arena examples immediately
                     examples.foreach { ex => value.train(ex.features, ex.label, lr) }
                     arenaExamplesCollected += examples.length
@@ -1484,7 +1488,7 @@ object PolicyRun {
         println(f"\n== BEST checkpoint = iter $bestIter (avgDoom=${bestScore}%.1f) ==")
         print("   arena @ BEST: ")
         reportPerSeat(Arena.evaluatePerSeatBrain(
-            () => new MCTSPolicy(sims = sims, leaf = PolicyValueEval(bestPolicy, bestValue)), perSeat))
+            () => new MCTSPolicy(sims = arenaSims, leaf = PolicyValueEval(bestPolicy, bestValue)), perSeat))
     }
 
     /**

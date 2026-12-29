@@ -234,3 +234,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-29 04:30: SimsProbe, round-3 brain, 131 decisions with 3+ options, compared with one 640-sim search:
   a second 640 picks the same move 86.3% (TV 0.108, regret 0.00015); 320 picks it 75.6% (TV 0.205, regret 0.00027).
   1 doom = 0.005. 320 takes 49% of the time. Stopped after 6 of 9 games to free cores. Not adopted: owner's decision.
+- 2026-12-29 09:29: second full-brain arena, after restart2 round 2: all 6 books 2/16, wins 0, 3.00 spellbooks, 10.4 doom.
+- 2026-12-29 12:30: brain branch on Homebrew v2.731 (d7a83d9a); PerGameStateTest passes, 59 of 60 games replay the same,
+  662 as always. `CW_ARENA_SIMS` added. The owner approved 320 simulations in self-play with the arena kept at 640;
+  the run restarts with that once restart2 round 3 is saved (build `v2731-arenasims`, traces `Run2tt_deep-restart3`).
