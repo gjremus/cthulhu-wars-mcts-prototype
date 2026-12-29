@@ -217,3 +217,11 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-28 18:20: brain branch moved to Homebrew v2.727 (64220899; adds the Primeval map with Glaciers). Glacier state
   is on `Game`, so search clones copy it; the brain's inputs do not describe Glaciers and it has never trained there.
   PerGameStateTest passes; 59 of 60 recorded games replay identically to v2.726, 662 as always.
+- 2026-12-28 22:50: brain branch moved to Homebrew v2.728 (29f2f922, Shaggai map). PerGameStateTest passes; 59 of 60
+  recorded games replay identically to v2.727, 662 as always. Search on Shaggai is not checked: its board view points
+  at one game, and search clones share the board.
+- 2026-12-28: found that the arena every 2 rounds used the value net alone, without the policy, so the 0% results at
+  rounds 2 and 4 (and round 2 after the restart) did not measure the trained brain. The iter-0 arenas did. Fixed: full
+  brain, games in parallel, and it reports all-6 rate, wins, spellbooks and doom. Also fixed: the champion's arena win
+  rate was overwritten every round, so the arena could never promote a brain. Owner approved the fix and a restart from
+  the latest saved brain. Rewards and settings are unchanged. `SimsProbe` added to compare 320 with 640 simulations.

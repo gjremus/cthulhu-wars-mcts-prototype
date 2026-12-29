@@ -54,7 +54,16 @@ object Arena {
 
     final case class ArenaResult(games : Int, brainSeats : Set[Faction],
                                  brainWins : Int, botWins : Int, noWinner : Int,
-                                 brainDoomAvg : Double, leaderDoomAvg : Double)
+                                 brainDoomAvg : Double, leaderDoomAvg : Double,
+                                 // games where a brain seat ended with all 6 spellbooks (a win needs all 6),
+                                 // and its average spellbook count. -1 = this arena did not measure it.
+                                 allSixGames : Int = -1, spellbookAvg : Double = -1.0)
+
+    /** Spellbooks held by the brain seats at the end: (1 if any has all 6 else 0, average count). */
+    private def books(g : Game, brainSeats : Set[Faction]) : (Int, Double) = {
+        val ps = brainSeats.toList.map(f => g.players(f))
+        (if (ps.exists(_.hasAllSB)) 1 else 0, if (ps.isEmpty) 0.0 else ps.map(_.spellbooks.num.toDouble).sum / ps.size)
+    }
 
     /**
      * Play `nGames`, each with `brainSeats` controlled by the model. Rotates which
@@ -116,13 +125,16 @@ object Arena {
     /** Arena evaluation that also returns training examples from arena games.
      *  Brain plays in `brainSeats`, bots play in remaining seats. Returns:
      *  (examples, arenaResult). Examples are labeled with progress-blended labels
-     *  just like self-play, so arena games feed directly into training. */
-    def evaluateWithExamples(model : ValueNet, sims : Int, nGames : Int,
+     *  just like self-play, so arena games feed directly into training.
+     *  `brainFactory` builds the brain under test, one per game. Pass the full brain (policy prior
+     *  and value leaf): until 2026-12-28 this used the value net alone, so it did not measure the
+     *  brain that self-play trains. */
+    def evaluateWithExamples(brainFactory : () => DecisionPolicy, nGames : Int,
                              brainSeats : Set[Faction]) : ($[Example], ArenaResult) = {
 
-        def one(i : Int) : ($[Example], Int, Int, Double, Double) = {
+        def one(i : Int) : ($[Example], Int, Int, Double, Double, (Int, Double)) = {
             val g = SelfPlay.newGame()
-            val brain = new MCTSPolicy(sims = sims, leaf = ModelEval(model))
+            val brain = brainFactory()
             val routing = g.setup.map(f => f -> (if (brainSeats.contains(f)) brain else (BotPolicy : DecisionPolicy))).toMap
             val policy = new MixedPolicy(routing)
 
@@ -166,10 +178,10 @@ object Arena {
             val noWin  = if (winners.isEmpty) 1 else 0
             val leaderDoom = g.setup.map(f => g.players(f).doom).max.toDouble
             val bd = brainSeats.toList.map(f => g.players(f).doom.toDouble)
-            (examples.toList, brainW, noWin, if (bd.nonEmpty) bd.sum / bd.size else 0.0, leaderDoom)
+            (examples.toList, brainW, noWin, if (bd.nonEmpty) bd.sum / bd.size else 0.0, leaderDoom, books(g, brainSeats))
         }
 
-        val results : Seq[($[Example], Int, Int, Double, Double)] =
+        val results : Seq[($[Example], Int, Int, Double, Double, (Int, Double))] =
             if (Trainer.parallelPlay) {
                 import scala.collection.parallel.CollectionConverters._
                 (0 until nGames).par.map(one).toList
@@ -185,27 +197,28 @@ object Arena {
         val counted   = results.size
         val brainDoomAvg  = if (counted > 0) results.map(_._4).sum / counted else 0.0
         val leaderDoomAvg = if (counted > 0) results.map(_._5).sum / counted else 0.0
-        (allExamples, ArenaResult(nGames, brainSeats, brainWins, botWins, noWinner, brainDoomAvg, leaderDoomAvg))
+        (allExamples, ArenaResult(nGames, brainSeats, brainWins, botWins, noWinner, brainDoomAvg, leaderDoomAvg,
+            results.map(_._6._1).sum, if (counted > 0) results.map(_._6._2).sum / counted else 0.0))
     }
 
     /** Arena with BOTH examples AND trace saving (2026-08-19 fix).
      *  Combines evaluateWithExamples with trace-saving logic from evaluateBrainLogged.
      *  If CW_SAVE_TRACES is set, saves first+best traces per seat. */
-    def evaluateWithExamplesAndTraces(model : ValueNet, sims : Int, nGames : Int,
+    def evaluateWithExamplesAndTraces(brainFactory : () => DecisionPolicy, nGames : Int,
                                       brainSeats : Set[Faction], iterTag : String) : ($[Example], ArenaResult) = {
         // If no trace dir, fall back to regular evaluateWithExamples
         val traceDirOpt = Option(System.getenv("CW_SAVE_TRACES")).filter(_.trim.nonEmpty)
         if (traceDirOpt.isEmpty) {
-            return evaluateWithExamples(model, sims, nGames, brainSeats)
+            return evaluateWithExamples(brainFactory, nGames, brainSeats)
         }
 
         val traceDir = traceDirOpt.get
         new java.io.File(traceDir).mkdirs()
 
         // Play games WITH logging to capture traces
-        def one(i : Int) : ($[Example], Int, Int, Double, Double, GameTrace) = {
+        def one(i : Int) : ($[Example], Int, Int, Double, Double, (Int, Double), GameTrace) = {
             val g = SelfPlay.newGameLogged()
-            val brain = new MCTSPolicy(sims = sims, leaf = ModelEval(model))
+            val brain = brainFactory()
             val routing = g.setup.map(f => f -> (if (brainSeats.contains(f)) brain else (BotPolicy : DecisionPolicy))).toMap
             val policy = new MixedPolicy(routing)
             val serializer = new Serialize(g)
@@ -267,15 +280,19 @@ object Arena {
             val brainW = if (brainWon) 1 else 0
             val noWin  = if (winners.isEmpty) 1 else 0
             val bd = brainSeats.toList.map(f => g.players(f).doom.toDouble)
-            (examples.toList, brainW, noWin, if (bd.nonEmpty) bd.sum / bd.size else 0.0, leaderDoom.toDouble, trace)
+            (examples.toList, brainW, noWin, if (bd.nonEmpty) bd.sum / bd.size else 0.0, leaderDoom.toDouble, books(g, brainSeats), trace)
         }
 
-        // Sequential execution to collect traces
-        val results = (0 until nGames).map(one).toList
+        // `one` only returns its trace; files are written below, so games can run in parallel
+        val results : List[($[Example], Int, Int, Double, Double, (Int, Double), GameTrace)] =
+            if (Trainer.parallelPlay) {
+                import scala.collection.parallel.CollectionConverters._
+                (0 until nGames).par.map(one).toList
+            } else (0 until nGames).map(one).toList
 
         // Save first and best traces
         if (results.nonEmpty) {
-            val allTraces = results.map(_._6)
+            val allTraces = results.map(_._7)
             val firstTrace = allTraces.head
             val bestTrace = allTraces.sortBy(t => (if (t.brainWon) 0 else 1, -t.brainDoom, t.leaderDoom - t.brainDoom)).head
             val seat = brainSeats.head
@@ -294,7 +311,8 @@ object Arena {
         val counted   = results.size
         val brainDoomAvg  = if (counted > 0) results.map(_._4).sum / counted else 0.0
         val leaderDoomAvg = if (counted > 0) results.map(_._5).sum / counted else 0.0
-        (allExamples, ArenaResult(nGames, brainSeats, brainWins, botWins, noWinner, brainDoomAvg, leaderDoomAvg))
+        (allExamples, ArenaResult(nGames, brainSeats, brainWins, botWins, noWinner, brainDoomAvg, leaderDoomAvg,
+            results.map(_._6._1).sum, if (counted > 0) results.map(_._6._2).sum / counted else 0.0))
     }
 
     /** Per-seat arena: test the brain in EACH seat in turn (1 brain vs 3 bots), so we
@@ -391,7 +409,7 @@ object Arena {
 
     def evaluateBrain(brainFactory : () => DecisionPolicy, nGames : Int,
                       brainSeats : Set[Faction]) : ArenaResult = {
-        def one(i : Int) : (Int, Int, Double, Double) = {
+        def one(i : Int) : (Int, Int, Double, Double, (Int, Double)) = {
             val g = SelfPlay.newGame()
             val brain = brainFactory()
             val routing = g.setup.map(f => f -> (if (brainSeats.contains(f)) brain else (BotPolicy : DecisionPolicy))).toMap
@@ -401,10 +419,10 @@ object Arena {
             val noWin  = if (winners.isEmpty) 1 else 0
             val leaderDoom = g.setup.map(f => g.players(f).doom).max.toDouble
             val bd = brainSeats.toList.map(f => g.players(f).doom.toDouble)
-            (brainW, noWin, if (bd.nonEmpty) bd.sum / bd.size else 0.0, leaderDoom)
+            (brainW, noWin, if (bd.nonEmpty) bd.sum / bd.size else 0.0, leaderDoom, books(g, brainSeats))
         }
 
-        val results : Seq[(Int, Int, Double, Double)] =
+        val results : Seq[(Int, Int, Double, Double, (Int, Double))] =
             if (Trainer.parallelPlay) {
                 import scala.collection.parallel.CollectionConverters._
                 (0 until nGames).par.map(one).toList
@@ -416,7 +434,8 @@ object Arena {
         val counted   = results.size
         val brainDoomAvg  = if (counted > 0) results.map(_._3).sum / counted else 0.0
         val leaderDoomAvg = if (counted > 0) results.map(_._4).sum / counted else 0.0
-        ArenaResult(nGames, brainSeats, brainWins, botWins, noWinner, brainDoomAvg, leaderDoomAvg)
+        ArenaResult(nGames, brainSeats, brainWins, botWins, noWinner, brainDoomAvg, leaderDoomAvg,
+            results.map(_._5._1).sum, if (counted > 0) results.map(_._5._2).sum / counted else 0.0)
     }
 
     def evaluatePerSeatBrain(brainFactory : () => DecisionPolicy, gamesPerSeat : Int) : Map[Faction, ArenaResult] =

@@ -1266,6 +1266,9 @@ object PolicyRun {
         // every `arenaEvery` iters) so the best-checkpoint composite always has a value.
         // 0.0 until the first arena eval fires.
         var lastArenaWR = 0.0
+        // Arena win rate of the current champion, set when it is promoted. Kept across iterations:
+        // it used to be reset to lastArenaWR every iteration, so the arena could never promote.
+        var championArenaWR = 0.0
         if (warmStarted) println(f"best-bar seeded from disk score=${bestScore}%.2f (a new best must beat this to overwrite the saved net)\n")
 
         // LEAGUE POOL (lever c). Frozen opponents the learner must beat. SEEDED with the
@@ -1373,7 +1376,8 @@ object PolicyRun {
                 // Collect per-seat arena results, training examples, AND save traces (2026-08-19 fix)
                 val iterTag = f"iter$it%02d"
                 val perSeatResults = SelfPlay.brainSeats.toList.map { seat =>
-                    val (examples, result) = Arena.evaluateWithExamplesAndTraces(value, sims, perSeat, Set(seat), iterTag)
+                    val (examples, result) = Arena.evaluateWithExamplesAndTraces(
+                        () => new MCTSPolicy(sims = sims, leaf = PolicyValueEval(policy, value)), perSeat, Set(seat), iterTag)
                     // Train value net on arena examples immediately
                     examples.foreach { ex => value.train(ex.features, ex.label, lr) }
                     arenaExamplesCollected += examples.length
@@ -1383,6 +1387,7 @@ object PolicyRun {
                 val totalGames = perSeatResults.map(_.games).sum
                 lastArenaWR = if (totalGames > 0) totalWins.toDouble / totalGames else 0.0
                 println(f"wins $totalWins%d/${totalGames}%d (${lastArenaWR * 100}%.1f%%) | $arenaExamplesCollected examples trained | traces saved")
+                perSeatResults.foreach(r => println(f"   arena (full brain) ${r.brainSeats.map(_.short).mkString}: all 6 spellbooks ${r.allSixGames}%d/${r.games}%d, wins ${r.brainWins}%d, no winner ${r.noWinner}%d | avg spellbooks ${r.spellbookAvg}%.2f, doom ${r.brainDoomAvg}%.1f, leader doom ${r.leaderDoomAvg}%.1f"))
                 if (botEps > 0.0) {
                     if (lastArenaWR >= botEpsStepWR) {
                         botEps = math.max(0.0, botEps - botEpsStep)
@@ -1404,9 +1409,6 @@ object PolicyRun {
                 case (p : PolicyModel, v : MLPModel) => Checkpoint.saveCurrent(p, v, it, avgScore01, avgScore01, runTag)
                 case _ =>
             }
-
-            // Track champion metrics for comparison
-            var championArenaWR = if (it == 1) 0.0 else lastArenaWR  // First iter has no prior arena
 
             // SCORE AUDIT (2026-08-22): After first 4 iters, check for score >1.0 corruption
             if (it == 4) {
@@ -2265,6 +2267,8 @@ object PolicyRun {
             totWins += r.brainWins; totGames += (r.brainWins + r.botWins)
             f"${f.short}:${r.brainWins}%d/${r.brainWins + r.botWins}%d(d${r.brainDoomAvg}%.0f)"
         }
+        SelfPlay.brainSeats.toList.map(perSeat).filter(_.allSixGames >= 0).foreach(r =>
+            println(f"   ${r.brainSeats.map(_.short).mkString}: all 6 spellbooks ${r.allSixGames}%d/${r.games}%d | avg spellbooks ${r.spellbookAvg}%.2f, doom ${r.brainDoomAvg}%.1f"))
         val wr = if (totGames > 0) 100.0 * totWins / totGames else 0.0
         println(f"   >>> overall ${totWins}%d/${totGames}%d = ${wr}%.0f%% | " + seatStrs.mkString(" "))
         System.out.flush()  // CRITICAL: flush stdout immediately so data is written to log

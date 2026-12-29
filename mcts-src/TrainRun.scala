@@ -57,7 +57,8 @@ object TrainRun {
             println(f"iter ${it + 1}%3d | buf ${buffer.size}%6d | loss $before%.4f->$after%.4f | selfplay winners: $winStr%-28s | ${elapsed}%.0fs")
 
             if ((it + 1) % evalEvery == 0) {
-                val (arenaExamples, r) = Arena.evaluateWithExamples(model, sims, evalGames, Set(brainSeat))
+                val (arenaExamples, r) = Arena.evaluateWithExamples(
+                    () => new MCTSPolicy(sims = sims, leaf = ModelEval(model)), evalGames, Set(brainSeat))
                 buffer.add(arenaExamples)
                 val wr = if (r.brainWins + r.botWins > 0) 100.0 * r.brainWins / (r.brainWins + r.botWins) else 0.0
                 println(f"        >>> ARENA vs bots: brain(${brainSeat.short}) wins ${r.brainWins}%d, bots win ${r.botWins}%d, none ${r.noWinner}%d " +
