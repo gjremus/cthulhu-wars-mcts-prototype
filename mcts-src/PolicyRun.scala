@@ -1220,9 +1220,13 @@ object PolicyRun {
         }
 
         // baseline arena BEFORE any self-play improvement (this is the combined-run result)
-        println("-- arena @ iter 0 (bootstrap only, = combined run) --")
-        reportPerSeat(Arena.evaluatePerSeatBrain(
-            () => new MCTSPolicy(sims = arenaSims, leaf = PolicyValueEval(policy, value)), perSeat))
+        // CW_SKIP_START_ARENA=1: the same brain was tested just before a restart, so do not test it again
+        if (sys.env.get("CW_SKIP_START_ARENA").contains("1")) println("-- arena @ iter 0 skipped (CW_SKIP_START_ARENA=1) --")
+        else {
+            println("-- arena @ iter 0 (bootstrap only, = combined run) --")
+            reportPerSeat(Arena.evaluatePerSeatBrain(
+                () => new MCTSPolicy(sims = arenaSims, leaf = PolicyValueEval(policy, value)), perSeat))
+        }
         println()
 
         // ANTI-COLLAPSE #1 — ANCHOR (user directive 2026-07-28). Self-play was PEAKING at
@@ -1353,6 +1357,8 @@ object PolicyRun {
             val vAfter = SelfPlay.logLoss(value, vals)
             val secs = (System.nanoTime() - ti) / 1e9
             println(f"iter $it%2d | selfplay ${spWins}%d/$gamesPerIter%d finished (avg len ${avgLen}%.0f) moves=${pol.length}%d | value conf ${confidencePct(vBefore)}%.0f%%->${confidencePct(vAfter)}%.0f%% | ${secs}%.0fs")
+            println(f"   learner: all 6 spellbooks ${batch.count(_.learnerAllSix)}%d/${batch.size}%d, wins ${batch.count(_.learnerWon)}%d/${batch.size}%d (bot random-move rate ${botEps * 100}%.0f%%)")
+            trainWRStep(batch.count(_.learnerWon), batch.size).foreach(line => println("   easy mode: " + line))
             // Intermediate-metrics diagnostic: average the 10 metrics across every seat in
             // this iteration's self-play games, so we can see WHICH sub-goal the brain is
             // failing at vs the all-bot baseline (not just that win rate is 0%).
@@ -1392,7 +1398,7 @@ object PolicyRun {
                 lastArenaWR = if (totalGames > 0) totalWins.toDouble / totalGames else 0.0
                 println(f"wins $totalWins%d/${totalGames}%d (${lastArenaWR * 100}%.1f%%) | $arenaExamplesCollected examples trained | traces saved")
                 perSeatResults.foreach(r => println(f"   arena (full brain) ${r.brainSeats.map(_.short).mkString}: all 6 spellbooks ${r.allSixGames}%d/${r.games}%d, wins ${r.brainWins}%d, no winner ${r.noWinner}%d | avg spellbooks ${r.spellbookAvg}%.2f, doom ${r.brainDoomAvg}%.1f, leader doom ${r.leaderDoomAvg}%.1f"))
-                if (botEps > 0.0) {
+                if (botEps > 0.0 && botEpsTrainWR.isEmpty) {
                     if (lastArenaWR >= botEpsStepWR) {
                         botEps = math.max(0.0, botEps - botEpsStep)
                         println(f"   easy mode: arena WR ${lastArenaWR * 100}%.1f%% >= ${botEpsStepWR * 100}%.0f%% -> bot random-move rate now ${botEps * 100}%.0f%%")
@@ -1658,7 +1664,8 @@ object PolicyRun {
                              // the exact components summing to that faction's shaping label. Averaged
                              // across the batch to report WHAT drove the reward this iteration.
                              val scorecards : Seq[(Faction, Seq[(String, Double)])],
-                             val learnerScore : Double = 0.0)
+                             val learnerScore : Double = 0.0,
+                             val learnerWon : Boolean = false, val learnerAllSix : Boolean = false)
 
     // PLATEAU LEVER (c), 2026-07-30 — LEAGUE / PAST-CHECKPOINT OPPONENTS.
     // R13 plateaued: best-checkpoint flat 8 iters (11-18) at 3.51, resolved-game doom stuck
@@ -1808,7 +1815,8 @@ object PolicyRun {
 
         new SelfPlayGame(learnerBrain.recorder.toList, vals.toList, winners.nonEmpty, decisions,
                          metrics, scorecards,
-                         Outcome.valueShaped(g, winners.toList, learnerSeat, shaping.getOrElse(learnerSeat, 0.0)))
+                         Outcome.valueShaped(g, winners.toList, learnerSeat, shaping.getOrElse(learnerSeat, 0.0)),
+                         winners.contains(learnerSeat), g.players(learnerSeat).hasAllSB)
     }
 
     /** DIAGNOSTIC: bootstrap the policy exactly like self-play, then run ONE self-play
@@ -1901,6 +1909,24 @@ object PolicyRun {
     }
     lazy val botEpsStepWR : Double = sys.env.get("CW_BOT_EPS_STEP_WR").flatMap(v => scala.util.Try(v.trim.toDouble).toOption).getOrElse(0.10)
     lazy val botEpsStep   : Double = sys.env.get("CW_BOT_EPS_STEP").flatMap(v => scala.util.Try(v.trim.toDouble).toOption).getOrElse(0.10)
+    // STEP ON TRAINING WINS (owner, 2026-12-29). CW_BOT_EPS_TRAIN_WR=w: the bots get harder once the
+    // learner wins at least w of its training games over the last CW_BOT_EPS_TRAIN_ROUNDS rounds
+    // (default 3) at the current random-move rate. The arena then no longer changes the rate. An even
+    // share in a 4-player game is 0.25. The count starts again after each step and each restart.
+    lazy val botEpsTrainWR : Option[Double] = sys.env.get("CW_BOT_EPS_TRAIN_WR").map(_.trim.toDouble)
+    lazy val botEpsTrainRounds : Int = sys.env.get("CW_BOT_EPS_TRAIN_ROUNDS").map(_.trim.toInt).getOrElse(3)
+    private var trainWindow : List[(Int, Int)] = Nil   // (wins, games) per round, newest first
+    /** Record one round and step the bots' random-move rate if it is time. Returns the line to print. */
+    def trainWRStep(wins : Int, games : Int) : Option[String] = botEpsTrainWR.filter(_ => botEps > 0.0).map { need =>
+        trainWindow = ((wins, games) :: trainWindow).take(botEpsTrainRounds)
+        val w = trainWindow.map(_._1).sum; val n = trainWindow.map(_._2).sum
+        val head = f"$w%d/$n%d wins over ${trainWindow.size}%d round(s), needs ${need * 100}%.0f%% over $botEpsTrainRounds%d"
+        if (trainWindow.size == botEpsTrainRounds && w >= need * n) {
+            botEps = math.max(0.0, botEps - botEpsStep); if (botEps < 1e-9) botEps = 0.0
+            trainWindow = Nil
+            f"$head%s -> bot random-move rate now ${botEps * 100}%.0f%%"
+        } else f"$head%s -> rate stays ${botEps * 100}%.0f%%"
+    }
     // ELITE FILTER (2026-12-26). CW_ELITE_FRAC=f in (0,1): the policy head trains only on the
     // search targets of the top-f games of each batch by the learner's valueShaped score (the
     // owner's 0-1 score). Value head still trains on every game (it must learn bad positions).

@@ -35,6 +35,16 @@ object ScoringTest {
         p.unfulfilled = $; val withSix = Outcome.valueShaped(g, $(CC), TT, 0.5)
         ok(f"placement bonus only with all 6 books ($without%.3f, $withSix%.3f)", near(without, 0.35) && near(withSix, 0.65))
         ok("a winner scores 1, whatever the rest", near(Outcome.valueShaped(g, $(TT), TT, 0.1), 1))
+
+        // The bots' random-move rate steps down on training wins (needs CW_BOT_EPS=0.3 CW_BOT_EPS_TRAIN_WR=0.4)
+        if (PolicyRun.botEpsTrainWR.contains(0.4) && near(PolicyRun.botEps, 0.3)) {
+            def rate(w : Int) = { PolicyRun.trainWRStep(w, 32); PolicyRun.botEps }
+            ok("no step before 3 rounds", near(rate(20), 0.3) && near(rate(20), 0.3))
+            ok("step at 40% over 3 rounds, count starts again", near(rate(0), 0.2) && near(rate(32), 0.2))
+            ok("no step at 38 of 96", near(rate(3), 0.2) && near(rate(3), 0.2))
+            ok("old rounds drop out", near(rate(32), 0.2) && near(rate(4), 0.1))
+            (1 to 3).foreach(_ => rate(32)); ok("stops at 0", PolicyRun.botEps == 0.0 && PolicyRun.trainWRStep(32, 32).isEmpty)
+        } else println("skip  difficulty step (set CW_BOT_EPS=0.3 CW_BOT_EPS_TRAIN_WR=0.4)")
         println(if (bad == 0) "PASS" else s"$bad FAILED"); if (bad > 0) sys.exit(1)
     }
 }
