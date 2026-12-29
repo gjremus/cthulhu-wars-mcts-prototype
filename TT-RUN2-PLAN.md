@@ -238,3 +238,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-29 12:30: brain branch on Homebrew v2.731 (d7a83d9a); PerGameStateTest passes, 59 of 60 games replay the same,
   662 as always. `CW_ARENA_SIMS` added. The owner approved 320 simulations in self-play with the arena kept at 640;
   the run restarts with that once restart2 round 3 is saved (build `v2731-arenasims`, traces `Run2tt_deep-restart3`).
+- 2026-12-29 12:54: restarted from restart2 round 3 at 320 self-play / 640 arena sims (traces `Run2tt_deep-restart3`).
+  Restart2 self-play, games with all 6 books / wins of 32: 4/3, 8/6, 10/6. Opening arena (14:15): all 6 books 0/16,
+  wins 0, 4.13 spellbooks, 13.3 doom. Three full-brain arenas together: 4/48 all 6, 0 wins, 3.71 spellbooks, 12.7 doom.
+- 2026-12-29: requirements met in the 202 clean self-play games of restarts 1 and 2 (bots 30% random): enemy ritual or
+  15 doom 200, remove start gate 169, GOO killed in battle 137, awaken Ubbo-Sathla 123, earn an Elder Sign 102,
+  own 3+ Elder Signs 45. Elder Signs are what most often blocks all 6.
