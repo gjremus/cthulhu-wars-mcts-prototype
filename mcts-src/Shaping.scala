@@ -642,7 +642,7 @@ final class Trajectory(factions : $[Faction]) {
      *    RESULTS (dominant, linear in the raw quantity):
      *      doomEarned  = 1.00 doom each   → realized doom, THE objective, counted ONCE here
      *                                        (the old end-game doom blend was removed).
-     *      spellbooks  = 8.00 doom each   → a spellbook is worth ~8 doom (user's ratio); a
+     *      spellbooks  = 4,6,8,10,14,18   → (FactionScoring; was a flat 8 each) a spellbook is worth ~8 doom (user's ratio); a
      *                                        single SB therefore beats ANY stack of behavior.
      *      elderSigns  = 1.66 doom each   → an ES EARNED mid-game (even if later spent).
      *      ritualValue = 1.00 doom / yield→ the doom a ritual actually produced (act credit).
@@ -690,17 +690,9 @@ final class Trajectory(factions : $[Faction]) {
         val onMap      = c01(p.allInPlay.num.toDouble / rosterTot.toDouble)  // [0,1], units-in-play / faction total
         val sbUse      = math.min(3.0, sbUses(f).toDouble)               // cap 3
         val powUse     = math.min(3.0, powerUses(f).toDouble)            // cap 3
-        // PROGRESSIVE SPELLBOOK WEIGHTING: 5th SB = 1.5x first, 6th SB = 2x first (user 2026-09-26)
-        // Pushes brain hard to complete all 6 SBs (currently 0.0 avg across all training games).
-        val sbookScore = sbooks.toInt match {
-            case 0 => 0.0
-            case 1 => 8.0
-            case 2 => 16.0
-            case 3 => 24.0
-            case 4 => 32.0
-            case 5 => 44.0   // 4×8 + 1×12 (5th worth 1.5x)
-            case _ => 60.0   // 4×8 + 1×12 + 1×16 (6th worth 2x)
-        }
+        // PROGRESSIVE SPELLBOOKS: each book is worth more than the last (4, 6, 8, 10, 14, 18 doom;
+        // owner 2026-12-29, was 8,8,8,8,12,16 since 2026-09-26). See FactionScoring.
+        val sbookScore = FactionScoring.bookDoom(sbooks.toInt)
         // ── PENALTIES (raw, subtract) ───────────────────────────────────────────────
         val lossPts    = unitLossCostTotal(f)                            // sum of replacement costs lost
         val abandonN   = math.min(6.0, gatesAbandoned(f).toDouble)       // cap 6
@@ -723,9 +715,9 @@ final class Trajectory(factions : $[Faction]) {
         // is clamped to [0,1] in score() and then held below a win by NonWinnerCeiling.
         List(
             // ── RESULTS — dominant, counted once, linear ───────────────────────────────
-            "spellbooks"   ->  D(sbookScore),       // PROGRESSIVE: 1-4th = 8 doom each, 5th = 12 doom (1.5x), 6th = 16 doom (2x). Pushes completion.
+            "spellbooks"   ->  D(sbookScore),       // PROGRESSIVE: 4, 6, 8, 10, 14, 18 doom. Pushes completion.
             "doomEarned"   ->  D(1.00 * doom),      // 1 doom / doom. THE objective; realized doom from EVERY path. Doom is scored ONLY here.
-            "elderSigns"   ->  D(1.66 * esE),       // 1.66 doom / ES EARNED (incl. later spent). The doom accelerant from GOOs.
+            "elderSigns"   ->  D(FactionScoring.elderSignDoom(f, esE, 1.66)),       // 1.66 doom / ES EARNED (incl. later spent); TT's first three pay 1, 6, 2 extra. The doom accelerant from GOOs.
             "ritualValue"  ->  D(1.00 * ritY),      // 1 doom / unit of ritual yield (gates+ES the ritual made). Act-of-ritualing credit.
             // ── BEHAVIOR — bounded nudges (steer toward big signals; can't overturn a result) ──
             "ownGOO"       ->  D(2.00 * ownGoo),    // ≤2 doom, ×AP factor (AP2=1.0, AP1=AP3=0.7, AP4+=0.45). Cond: own GOO in play. Enables ES+rituals.

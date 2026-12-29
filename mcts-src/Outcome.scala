@@ -116,7 +116,9 @@ object Outcome {
             val doomRanking = allFactions.sortBy(f => -game.players(f).doom)
             val myRank = doomRanking.indexOf(me)
             val placesAboveLast = allFactions.size - 1 - myRank  // 0 for last, 1 for 3rd (4p), etc
-            val bonus = placesAboveLast * 0.1
+            // Only with all 6 books (owner 2026-12-29): without them no doom total can win, and one
+            // place used to be worth more than the 6th book.
+            val bonus = if (game.players(me).hasAllSB) placesAboveLast * 0.1 else 0.0
             cappedWithRoom + bonus  // Now guaranteed ≤1.0
         }
         placementBonus
@@ -153,13 +155,14 @@ object Outcome {
     def statePotential(game : Game, me : Faction) : Double = {
         val p = game.players(me)
         val doomN  = math.min(1.0, p.doom.toDouble / 30.0)
-        val sbN    = math.min(1.0, p.spellbooks.num / 6.0)
+        val sbN    = FactionScoring.bookShare(p.spellbooks.num)   // each book worth more than the last
         val gatesN = math.min(1.0, p.allGates.num.toDouble / 2.0)
         val gooN   = if (p.goos.factionGOOs.nonEmpty) 1.0 else 0.0
         val ritN   = math.min(1.0, game.ritualHistory.count(_ == me).toDouble / 3.0)
         val powN   = math.min(1.0, p.power.toDouble / 10.0)
         val v = WeightsConfig.potDoom * doomN + WeightsConfig.potSB * sbN + WeightsConfig.potGates * gatesN +
-                WeightsConfig.potGOO * gooN + WeightsConfig.potRitual * ritN + WeightsConfig.potPower * powN
+                WeightsConfig.potGOO * gooN + WeightsConfig.potRitual * ritN + WeightsConfig.potPower * powN +
+                WeightsConfig.potDoom / 30.0 * FactionScoring.interimDoom(game, me)   // steps toward a hard requirement
         math.max(0.0, math.min(1.0, v))
     }
 

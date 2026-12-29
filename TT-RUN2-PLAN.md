@@ -244,3 +244,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-29: requirements met in the 202 clean self-play games of restarts 1 and 2 (bots 30% random): enemy ritual or
   15 doom 200, remove start gate 169, GOO killed in battle 137, awaken Ubbo-Sathla 123, earn an Elder Sign 102,
   own 3+ Elder Signs 45. Elder Signs are what most often blocks all 6.
+- 2026-12-29: the owner approved a scoring change (REWARD_CHANGELOG.md, 2026-12-29): books worth more each time in both
+  scores, TT Elder Sign extras of 1, 6 and 2 doom toward "Own 3+", placement bonus only with all 6 books. ScoringTest
+  and PerGameStateTest pass on Homebrew v2.733 (8239fe25); 59 of 60 games replay the same, 662 as always. The run
+  restarts with it (build `v2733-scoring`, traces `Run2tt_deep-restart4`) after the restart3 round-2 arena. Before
+  training another faction: measure its missed requirements and agree interim goals with the owner.
