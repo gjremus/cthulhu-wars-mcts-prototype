@@ -225,3 +225,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   brain, games in parallel, and it reports all-6 rate, wins, spellbooks and doom. Also fixed: the champion's arena win
   rate was overwritten every round, so the arena could never promote a brain. Owner approved the fix and a restart from
   the latest saved brain. Rewards and settings are unchanged. `SimsProbe` added to compare 320 with 640 simulations.
+- 2026-12-29 00:55: restarted from restart1 round 3 (saved 23:45), as the owner approved. Build `brain-builds/v2728-arena`
+  (182cbab7), traces `arena-traces/Run2tt_deep-restart2`, backup `checkpoints/Run2tt_deep-restart1-round3`. About an hour
+  of round 4 (10 games) was dropped. Restart1 self-play, games with all 6 books / wins of 32: round 1 2/2, round 2 5/4,
+  round 3 6/5. Before the restart a short training check on a copy ran to the end with the new arena.
