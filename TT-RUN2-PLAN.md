@@ -253,3 +253,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   when TT wins 40% of its training games over 3 rounds (`CW_BOT_EPS_TRAIN_WR`), not on arena wins; the full-strength
   arena moves to every 6 rounds; the restart skips its opening arena (`CW_SKIP_START_ARENA`), as the same brain was just
   tested. Build `v2733b-scoring`. Each round's log now shows all-6 and win counts.
+- 2026-12-29 18:38: fourth full-brain arena, after restart3 round 2: all 6 books 4/16, wins 0, no winner 1, 4.13
+  spellbooks, 14.2 doom (leader 40.1). The three before it: 4/48 all 6, 0 wins. Too few games to call it progress.
+  Restart3 self-play, games with all 6 books / wins of 32: 7/4, 5/3. No illegal books in its 65 traces.
+- 2026-12-29 18:39: restarted from restart3 round 2 (backup `checkpoints/Run2tt_deep-restart3-round2`) with the new
+  scoring and easy-bots-first steps, build `v2733b-scoring`, traces `Run2tt_deep-restart4`. Next full-strength arena
+  after round 6.
