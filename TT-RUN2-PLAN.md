@@ -302,3 +302,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   books: 31. Two crashes, passed to the CWO session.
 - Older runs, opponents' Summons per game counted in the arena traces: R28-R38 and R39 iter 0-13 healthy (about 20 for three opponents). R39 iter 14
   and all of R40 broken (0.0-0.3). So R39 iter 14 and R40 results are not valid either; the plateau up to R39 iter 13 has another, unknown cause.
+- 2026-12-30 17:35, owner's ruling: DS winning because the Azathoth Synthesis demand is not paid is a real win condition; the fault is the enemy
+  bots' negotiating. Measured on about 5,900 new games: 2,047 demands, 37 unpaid; 36 of the 37 had BG, FB or TS in the game (596 demands without them: 1
+  unpaid). Those three bots have no code for the demand (the other seven enemies do); BG refused all 616 times. Passed to the CWO session.
+- Owner: bots are only weakly tuned for neutral units. In the new set, all 6 books without / with iGOOs: AN about 82% / 35%, OW 37% / 25%; the other nine
+  factions change by 8 points or less. Neutral Monsters alone change little.
