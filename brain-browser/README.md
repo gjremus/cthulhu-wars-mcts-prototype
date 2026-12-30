@@ -11,7 +11,7 @@ Not the live game. Blocks marked `JVM-ONLY` in `mcts-src` are left out; `js-src/
 `<data>` holds `best.policy`, `best.value`, `best.kinds`, and per game `okN.txt` (a self-play trace) and `okN.seat`
 (seating, e.g. `YS,TT,FB,AN`). The JVM side is `cws.SpeedProbe`. Only traces that replay to the end are usable.
 
-Results, 2026-12-30: TT Leng brain of restart4 round 7, i7-3770, Chromium 160, training running on all cores:
+Results, 2026-12-30: TT Leng brain of restart4 round 8, i7-3770, Chromium 160, training running on all cores:
 
 | Searches per decision | Cores | Mean | Slowest |
 |---|---|---|---|
@@ -19,7 +19,8 @@ Results, 2026-12-30: TT Leng brain of restart4 round 7, i7-3770, Chromium 160, t
 | 64 | 1 | 2.55 s | 5.67 s |
 | 64 | 4 | 0.99 s | 2.83 s |
 | 160 | 4 | 1.98 s | 4.20 s |
+| 320 | 4 | 7.57 s | 15.09 s |
 
-34 decisions from 4 games; a TT turn has about 2.4 decisions. All 511 decisions of those games score the same as on
+34 decisions from 4 games (the 320 row was measured later, with the PC busier); a TT turn has about 2.4 decisions. All 511 decisions of those games score the same as on
 the JVM. With several cores, each runs its own smaller search; merging them, and how well that plays, is not tested.
 Field names must survive linking (no Closure compiler, no minifying), or `DeepCopy` and `EngineGlobals` break.

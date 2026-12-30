@@ -268,3 +268,10 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-30 08:45: browser speed test (`brain-browser/`, owner approved). The brain gives the same outputs in Chromium as
   in training. At 64 searches a decision takes 2.55 s on one core and 0.99 s on four, with training running alongside;
   a TT turn has about 2.4 decisions. How well it plays with 64 searches is not tested yet.
+- 2026-12-30 10:45: every round's brain is now kept in `checkpoints/Run2tt_deep-snapshots/` (PC only) by
+  `~/cwo/brain-snapshots.sh`. Missing: restart4 rounds 1-7 and 9, and some earlier rounds. When Leng reaches its goal, test each
+  snapshot as the start for the next TT tribe, then for the next faction (owner's request).
+- 2026-12-30: owner's plan for the live game: two brain bots, fast/easy and slow/hard (320 searches), both with a thinking
+  bar that fills by searches done (slow: 1/10 per 32) and starts again at each decision. With several cores, add up their
+  searches. 320 on four cores took 7.6 s a decision, about 18 s a turn, on this PC with training running.
+- 2026-12-30: queued: after the round-12 arena, the same brain at 64 searches, 48 games against full-strength bots.
