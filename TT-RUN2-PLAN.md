@@ -291,3 +291,6 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   35,012 decisions legal, winners and doom equal to the generator's in all 50. The full set (about 10,000) is being made in
   `~/cwo/bot-corpus-v2741` on the PC. Open question for the owner: DS can win with fewer than 6 spellbooks (Azathoth Synthesis demand
   not paid): 2 of 50 samples, 1 of the first 477 games of the full set.
+- 2026-12-30 16:46, restart4 closing check (old weak-Summon bots): full-strength arenas all 6 / wins of 16: 2/0, 2/0, 0/0, 4/0, 5/1 (round 6), 6/1 (round 12).
+  Easy bots, all 6 / wins of 32, rounds 8-12: 14/7, 13/7, 14/11, 14/7, 5/2; the bots never stepped harder (best three rounds 25/96 = 26%, 40% needed).
+  Audit: 384 self-play and 4 arena traces, no illegal books. 64-search arena unfinished: after 16 of 48 games 3 all 6, 1 win, books 4.56, doom 14.0.
