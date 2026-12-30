@@ -313,3 +313,6 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   the option about 82%. OW awakens 3 or more in 868 of 1,126 iGOO games. Seven of the eleven never or almost never awaken one.
   Likely cause: rules such as OW's "max 2 iGOOs" score IndependentGOOMainAction, a Soft menu step that Explode removes before scoring, so
   they never apply; AN has no iGOO rules. Proposal to the owner: no iGOOs in the corpus; keep neutral Monsters; tune later.
+- 2026-12-30, owner approved: (1) the CWO session fixes the BG/FB/TS negotiation, and later the iGOO limits; (2) then a fresh set of 10,000 bot games:
+  Earth maps, core neutral Monsters in 25% of games, no iGOOs, Terrors or neutral Cultists (the bots have no real rules for the last two). Generator
+  ready in `bot-corpus/tools` and tested on 20 games. The set in `~/cwo/bot-corpus-v2741` is for comparison only. Training still waits for the owner's go.
