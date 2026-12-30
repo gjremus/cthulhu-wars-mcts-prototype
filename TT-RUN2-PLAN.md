@@ -259,3 +259,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-29 18:39: restarted from restart3 round 2 (backup `checkpoints/Run2tt_deep-restart3-round2`) with the new
   scoring and easy-bots-first steps, build `v2733b-scoring`, traces `Run2tt_deep-restart4`. Next full-strength arena
   after round 6.
+- 2026-12-30 06:30: restart4, first arena with the new scoring (after round 6, 640 sims, full-strength bots): all 6 books
+  5/16, wins 1/16 (first win against full-strength bots; all 6 books, 36 doom), 4.63 spellbooks, 17.1 doom (leader 39.5).
+  All five full-brain arenas: 13/80 all 6, 1/80 wins. Self-play vs 30%-random bots, games with all 6 books / wins of 32,
+  rounds 1-7: 8/5, 9/8, 6/3, 8/5, 4/2, 10/6, 13/9 = 58/38 of 224 (26% / 17%); restarts 2 and 3 were 34/22 of 160
+  (21% / 14%). "Own 3+ Elder Signs" met by round: 13, 11, 9, 10, 6, 12, 18 of 32 (35%; restarts 2 and 3: 29%).
+  Bots stay at 30%: last three rounds 17/96 wins, 40% needed. No illegal books in the traces.
