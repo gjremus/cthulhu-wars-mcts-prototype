@@ -294,3 +294,11 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-30 16:46, restart4 closing check (old weak-Summon bots): full-strength arenas all 6 / wins of 16: 2/0, 2/0, 0/0, 4/0, 5/1 (round 6), 6/1 (round 12).
   Easy bots, all 6 / wins of 32, rounds 8-12: 14/7, 13/7, 14/11, 14/7, 5/2; the bots never stepped harder (best three rounds 25/96 = 26%, 40% needed).
   Audit: 384 self-play and 4 arena traces, no illegal books. 64-search arena unfinished: after 16 of 48 games 3 all 6, 1 win, books 4.56, doom 14.0.
+- 2026-12-30 17:20: this session now owns the new bot games, their checks and training (owner's wish, relayed). Rule from now on: a
+  per-faction bot health check (Summons, all-6 rate) after every engine update and before any training or strength test.
+  Nobody checked this between Aug 14 and Dec 30, and the Dec 21 corpus, Run1bot, Run1tt and Run2tt were all built on bots that did not Summon.
+- Half-way check of the new set, 4,912 games: Summons per game 80-105% of healthy in all 11 factions. All 6 books: AN 59% (healthy 79%;
+  82% without iGOOs, 35% with), WW 68% (79%), YS 74% (85%), OW 30% (16%). No winner: 127 (103 of them with 3 players). DS wins with fewer than 6
+  books: 31. Two crashes, passed to the CWO session.
+- Older runs, opponents' Summons per game counted in the arena traces: R28-R38 and R39 iter 0-13 healthy (about 20 for three opponents). R39 iter 14
+  and all of R40 broken (0.0-0.3). So R39 iter 14 and R40 results are not valid either; the plateau up to R39 iter 13 has another, unknown cause.
