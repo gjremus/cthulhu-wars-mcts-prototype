@@ -307,3 +307,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   unpaid). Those three bots have no code for the demand (the other seven enemies do); BG refused all 616 times. Passed to the CWO session.
 - Owner: bots are only weakly tuned for neutral units. In the new set, all 6 books without / with iGOOs: AN about 82% / 35%, OW 37% / 25%; the other nine
   factions change by 8 points or less. Neutral Monsters alone change little.
+- 2026-12-30, owner: the training corpus uses Earth maps only (the new set already does: 3-3, 3-5, 5-5).
+- Neutral units in the first ~6,000 new games. Neutral Monsters: only TS, DS, FB and a few YS take them, with all-6 rates within 5 points of games
+  without; the other seven ignore them. iGOOs: harmful for AN and OW. AN all 6 books by iGOOs awakened 0/1/2/3+: 65/29/17/6%; without
+  the option about 82%. OW awakens 3 or more in 868 of 1,126 iGOO games. Seven of the eleven never or almost never awaken one.
+  Likely cause: rules such as OW's "max 2 iGOOs" score IndependentGOOMainAction, a Soft menu step that Explode removes before scoring, so
+  they never apply; AN has no iGOO rules. Proposal to the owner: no iGOOs in the corpus; keep neutral Monsters; tune later.
