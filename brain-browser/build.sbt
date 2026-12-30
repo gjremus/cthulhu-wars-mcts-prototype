@@ -10,7 +10,7 @@ scalacOptions := Seq("-language:postfixOps", "-language:implicitConversions",
 
 // UI-only engine files; engine-stubs + the top of Host.scala stand in for what the rules need from them.
 val uiOnly = Set("LiveValues.scala", "ReflectStub.scala", "Stats.scala", "web.scala", "loader.scala", "utils.canvas.scala",
-    "CthulhuWarsSolo.scala", "overlay.scala", "hrf.scala", "quine.scala", "resources.scala", "GlyphPlacement.scala", "Host.scala")
+    "CthulhuWarsSolo.scala", "overlay.scala", "hrf.scala", "quine.scala", "resources.scala", "GlyphPlacement.scala", "PanelText.scala", "Host.scala")
 val brainFiles = Seq("ActionEffects", "ActionFeatures", "EncodingLayout", "Engine", "Evaluator", "FactionScoring", "GameLog",
     "GameMetrics", "GreedyPolicy", "MCTS", "Outcome", "PolicyModel", "SelfPlay", "Shaping", "SpeedProbe", "WeightsConfig")
 

@@ -18,7 +18,7 @@ val jsSpecific = Set(
     "LiveValues.scala",
     "ReflectJS.scala","StatsStub.scala","web.scala","loader.scala",
     "utils.canvas.scala","CthulhuWarsSolo.scala","overlay.scala","hrf.scala",
-    "quine.scala","resources.scala","GlyphPlacement.scala"
+    "quine.scala","resources.scala","GlyphPlacement.scala","PanelText.scala"
 )
 
 Compile / unmanagedSourceDirectories := Seq(baseDirectory.value / ".." / "mcts-src")
