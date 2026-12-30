@@ -72,6 +72,7 @@ object ActionFeatures {
     val KindSlots : Int = KIND
     def slotFor(name : String) : Int = kindSlot(name)
     def vocabOverflow : Int = math.max(0, kindNext.get - (KIND - 4))
+    // JVM-ONLY-BEGIN (brain-browser strips these blocks)
     def saveVocab(f : java.io.File) : Unit = {
         val pw = new java.io.PrintWriter(f)
         try { pw.println(s"KINDS 1 $KIND"); vocab.foreach { case (k, v) => pw.println(s"$v\t$k") } } finally pw.close()
@@ -81,7 +82,10 @@ object ActionFeatures {
     def loadVocab(f : java.io.File) : Int = {
         if (!f.exists) return -1
         val src = scala.io.Source.fromFile(f)
-        val lines = try src.getLines().toVector finally src.close()
+        loadVocabLines(try src.getLines().toVector finally src.close())
+    }
+    // JVM-ONLY-END
+    def loadVocabLines(lines : Vector[String]) : Int = {
         if (lines.isEmpty || !lines.head.startsWith("KINDS")) return -1
         if (kindMap.size > 0) println(s"WARNING: loading kind vocab after ${kindMap.size} kinds were already assigned in this JVM")
         val savedK = scala.util.Try(lines.head.trim.split("\\s+")(2).toInt).getOrElse(KIND)

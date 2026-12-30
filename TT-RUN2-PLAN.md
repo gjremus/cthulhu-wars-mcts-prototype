@@ -265,3 +265,6 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   rounds 1-7: 8/5, 9/8, 6/3, 8/5, 4/2, 10/6, 13/9 = 58/38 of 224 (26% / 17%); restarts 2 and 3 were 34/22 of 160
   (21% / 14%). "Own 3+ Elder Signs" met by round: 13, 11, 9, 10, 6, 12, 18 of 32 (35%; restarts 2 and 3: 29%).
   Bots stay at 30%: last three rounds 17/96 wins, 40% needed. No illegal books in the traces.
+- 2026-12-30 08:45: browser speed test (`brain-browser/`, owner approved). The brain gives the same outputs in Chromium as
+  in training. At 64 searches a decision takes 2.55 s on one core and 0.99 s on four, with training running alongside;
+  a TT turn has about 2.4 decisions. How well it plays with 64 searches is not tested yet.

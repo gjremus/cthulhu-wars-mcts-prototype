@@ -1,0 +1,31 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Brain speed test</title>
+<body style="font:16px sans-serif;margin:2em"><h1>Brain speed test</h1><pre id="out">Loading…</pre>
+<script>
+// index.html?game=ok1.txt&seats=A,B,C,D&sims=64&cores=4&every=8&offset=3   (&parity=1 checks the outputs instead)
+// Every core searches the same positions at once with sims/cores searches, as a real split search would;
+// a decision takes as long as its slowest core.
+const q = new URLSearchParams(location.search), cores = +(q.get('cores') || 1), sims = +(q.get('sims') || 64);
+const env = { CW_FOCUS: 'TT', CW_TT_TRIBE: 'Leng', CW_PLAYERS: '4', CW_KIND_SLOTS: '256', CW_EFFECTS: '1', CW_QNORM: '1' };
+const out = document.getElementById('out'), slow = new Map();
+let ready = 0, done = 0, loadMs = 0;
+const ws = Array.from({ length: cores }, () => new Worker('worker.js'));
+ws.forEach(w => {
+  w.onerror = e => { window.result = { error: e.message }; };
+  w.onmessage = e => {
+    const m = e.data;
+    if (m.error) { out.textContent = m.error; window.result = m; }
+    else if (m.parity) window.result = m;
+    else if (m.ready) {
+      loadMs = Math.max(loadMs, m.ms);
+      if (++ready === cores) { out.textContent = 'Searching…'; ws.forEach(x => x.postMessage(q.get('parity') ? { parity: 1 } : { sims: Math.ceil(sims / cores), every: +(q.get('every') || 8), offset: +(q.get('offset') || 3) })); }
+    } else if (m.done) {
+      if (++done === cores) {
+        const t = [...slow.values()], mean = t.reduce((a, b) => a + b, 0) / t.length;
+        window.result = { sims, cores, decisions: t.length, mean, worst: Math.max(...t), loadMs, times: t };
+        out.textContent = `${sims} searches on ${cores} core(s): ${mean.toFixed(2)} s per decision (slowest ${Math.max(...t).toFixed(2)} s, ${t.length} decisions)`;
+      }
+    } else slow.set(m.n, Math.max(slow.get(m.n) || 0, m.s));
+  };
+  w.postMessage({ load: 1, env, game: q.get('game'), seats: q.get('seats') });
+});
+</script>

@@ -1,6 +1,6 @@
 package cws
 
-import java.nio.file.{Files, Paths}
+import java.nio.file.{Files, Paths}   // JVM-ONLY-LINE
 import scala.util.{Try, Success, Failure}
 
 /** Dynamic weight configuration loaded from JSON file.
@@ -40,6 +40,7 @@ object WeightsConfig {
     var enemyGooKill = 2.0
     var placementBonus = 0.1
 
+    // JVM-ONLY-BEGIN (brain-browser strips these blocks)
     /** Load weights from JSON file. Called at start of each iteration.
      *  Falls back to hardcoded defaults if file missing or malformed. */
     def loadFromFile(): Unit = {
@@ -61,6 +62,7 @@ object WeightsConfig {
         }
     }
 
+    // JVM-ONLY-END
     private def parseWeights(json: String): Unit = {
         // Simple JSON parser for flat key-value pairs
         // Format: {"spellbooks": 8, "doomEarned": 1, ...}

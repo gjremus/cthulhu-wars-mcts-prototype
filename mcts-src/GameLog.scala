@@ -1,7 +1,7 @@
 package cws
 
 import hrf.colmat._
-import scala.io.Source
+import scala.io.Source   // JVM-ONLY-LINE
 import scala.collection.mutable.ArrayBuffer
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -47,11 +47,14 @@ object GameLog {
 
     // ---- loading ------------------------------------------------------------
 
+    // JVM-ONLY-BEGIN (brain-browser strips these blocks)
     def load(path : String) : LoadedLog = {
         val f = new java.io.File(path)
         val src = Source.fromFile(f, "UTF-8")
-        val raw = try src.getLines().toVector finally src.close()
-        val name = f.getName
+        loadLines(f.getName, try src.getLines().toVector finally src.close())
+    }
+    // JVM-ONLY-END
+    def loadLines(name : String, raw : Vector[String]) : LoadedLog = {
         if (raw.isEmpty) return LoadedLog(name, None, Vector())
         // format 2: numbered "N\t..." lines
         if (raw.head.matches("""^0\t.*""")) {
@@ -91,9 +94,14 @@ object GameLog {
 
     // Boards are looked up by name so the harness also compiles against older engines
     // (era engines used for replaying old logs) that lack some maps.
-    private def boardNamed(n : String) : Board =
-        try { Class.forName("cws." + n + "$").getField("MODULE$").get(null).asInstanceOf[Board] }
-        catch { case _ : ClassNotFoundException => throw new IllegalArgumentException("map not in this engine: " + n) }
+    private def boardNamed(n : String) : Board = {
+        if (n == "EarthMap4v35") return EarthMap4v35
+        // JVM-ONLY-BEGIN (looked up by name, so this compiles on engines without the newer maps)
+        try { return Class.forName("cws." + n + "$").getField("MODULE$").get(null).asInstanceOf[Board] }
+        catch { case _ : ClassNotFoundException => }
+        // JVM-ONLY-END
+        throw new IllegalArgumentException("map not in this engine: " + n)
+    }
 
     def board(setup : GameSetup) : Board = setup.mapOpt.map(_.toString) match {
         case Some("MapEarth33") => boardNamed("EarthMap3")
@@ -380,6 +388,7 @@ object GameLog {
     /** Setup for a loaded log: recorded if present, else inferred. */
     def setupFor(log : LoadedLog) : Option[GameSetup] = log.setup.orElse(inferSetup(log.actions))
 
+    // JVM-ONLY-BEGIN
     // ---- CLI: check that logs replay on this engine ----------------------------
     //   runMain cws.GameLog <file>...
     def main(args : Array[String]) : Unit = {
@@ -396,4 +405,5 @@ object GameLog {
             }
         }
     }
+    // JVM-ONLY-END
 }
