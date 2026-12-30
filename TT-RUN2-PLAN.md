@@ -282,3 +282,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   YS 0.1 -> 4.2, GC 0 -> 3.9, WW 1.7 -> 3.9, FB 4.2 -> 5.5, AN 12.0 -> 8.1, OW 9.1 -> 6.9, TT 0 -> 0 (its bot does not
   score Summons). Wins of games played: BG 0 -> 41%, SL 10 -> 63%, AN 6 -> 32%, YS 86 -> 50%, GC 53 -> 37%, OW 10 -> 0%, TT 3 -> 0%.
   Not used in training yet: the restart is the owner's decision.
+- 2026-12-30 16:08: Run2tt_deep stopped at the owner's request, not to be resumed (relayed by the CWO session; the log has the stop line).
+  Round 12: self-play 5/32 all 6 books, 2/32 wins; full-strength arena 6/16 all 6, 1/16 wins, books 4.81, doom 14.3 (old weak-Summon bots).
+  Last brain: snapshot `restart4-round12`. The bot corpus (`bot-corpus/`, Dec 21) was also played by the bots that did not Summon.
+  The CWO session is making about 10,000 new games with the fixed bots. Proposed, not yet approved: train a new brain from scratch on
+  those, then the human games, then self-play.
