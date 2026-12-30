@@ -275,3 +275,10 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   bar that fills by searches done (slow: 1/10 per 32) and starts again at each decision. With several cores, add up their
   searches. 320 on four cores took 7.6 s a decision, about 18 s a turn, on this PC with training running.
 - 2026-12-30: queued: after the round-12 arena, the same brain at 64 searches, 48 games against full-strength bots.
+- 2026-12-30 15:42: the tuned bots barely summoned Monsters from 2026-08-14 to Homebrew v2.739 (their scoring did not know the
+  split Summon actions), so every win rate so far was against weaker bots than intended. Brain ported to v2.740 (ba55e73f),
+  build `v2740-botfix`: ScoringTest and PerGameStateTest pass, 59 of 60 games replay the same (662 as always, unless noted).
+  100 bot-only games on the same seatings, summons per game old -> new: BG 0.7 -> 10.1, CC 2.5 -> 9.1, SL 0.1 -> 5.0,
+  YS 0.1 -> 4.2, GC 0 -> 3.9, WW 1.7 -> 3.9, FB 4.2 -> 5.5, AN 12.0 -> 8.1, OW 9.1 -> 6.9, TT 0 -> 0 (its bot does not
+  score Summons). Wins of games played: BG 0 -> 41%, SL 10 -> 63%, AN 6 -> 32%, YS 86 -> 50%, GC 53 -> 37%, OW 10 -> 0%, TT 3 -> 0%.
+  Not used in training yet: the restart is the owner's decision.
