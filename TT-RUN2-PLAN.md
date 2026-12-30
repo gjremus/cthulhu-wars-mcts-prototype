@@ -287,3 +287,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   Last brain: snapshot `restart4-round12`. The bot corpus (`bot-corpus/`, Dec 21) was also played by the bots that did not Summon.
   The CWO session is making about 10,000 new games with the fixed bots. Proposed, not yet approved: train a new brain from scratch on
   those, then the human games, then self-play.
+- 2026-12-30: 50 sample games from the fixed bots (engine v2.741, made by the CWO session) all replay on `v2740-botfix`: 35,010 of
+  35,012 decisions legal, winners and doom equal to the generator's in all 50. The full set (about 10,000) is being made in
+  `~/cwo/bot-corpus-v2741` on the PC. Open question for the owner: DS can win with fewer than 6 spellbooks (Azathoth Synthesis demand
+  not paid): 2 of 50 samples, 1 of the first 477 games of the full set.
