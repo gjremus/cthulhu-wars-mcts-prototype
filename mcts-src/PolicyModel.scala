@@ -32,9 +32,16 @@ final class PolicyModel(
     val w1a : Array[Double],   // hidden x dinA, row-major  (action -> hidden)
     val b1  : Array[Double],   // hidden
     val w2  : Array[Double],   // hidden (hidden -> logit)
-    var b2  : Double
+    var b2  : Double,
+    // optional second hidden layer (hidden2 > 0): hidden -> tanh -> hidden2 -> tanh -> logit.
+    // Then w2 has hidden2 entries. Trained by BulkTrain only; the self-play training steps below
+    // support the single layer.
+    val hidden2 : Int = 0,
+    val w3 : Array[Double] = new Array[Double](0),   // hidden x hidden2, row-major by first-layer unit
+    val b3 : Array[Double] = new Array[Double](0)    // hidden2
 ) {
-    require(w1s.length == hidden * dinS && w1a.length == hidden * dinA && b1.length == hidden && w2.length == hidden,
+    require(w1s.length == hidden * dinS && w1a.length == hidden * dinA && b1.length == hidden && w2.length == (if (hidden2 > 0) hidden2 else hidden) &&
+            w3.length == hidden * hidden2 && b3.length == hidden2,
         "PolicyModel weight shapes inconsistent")
 
     /** W1s·state + b1 into `sPart` — the per-decision constant, computed once. */
@@ -62,7 +69,12 @@ final class PolicyModel(
             j += 1
         }
         var out = b2; j = 0
-        while (j < hidden) { out += w2(j) * a1(j); j += 1 }
+        if (hidden2 > 0) {
+            val z = b3.clone()
+            while (j < hidden) { val x = a1(j); val o = j * hidden2; var i = 0; while (i < hidden2) { z(i) += x * w3(o + i); i += 1 }; j += 1 }
+            j = 0; while (j < hidden2) { out += w2(j) * math.tanh(z(j)); j += 1 }
+        }
+        else while (j < hidden) { out += w2(j) * a1(j); j += 1 }
         (z1, a1, out)
     }
 
@@ -102,6 +114,7 @@ final class PolicyModel(
      * the per-decision cross-entropy loss BEFORE the update (for reporting).
      */
     def trainDecision(state : Array[Double], actions : Array[Array[Double]], chosen : Int, lr : Double) : Double = {
+        require(hidden2 == 0, "this training step supports one hidden layer; use BulkTrain")
         val K = actions.length
         if (K <= 1) return 0.0                       // forced move: nothing to learn
         val sPart = statePart(state)
@@ -166,6 +179,7 @@ final class PolicyModel(
      * the cross-entropy loss BEFORE the update. `target` must sum to 1 over the K cands.
      */
     def trainDecisionSoft(state : Array[Double], actions : Array[Array[Double]], target : Array[Double], lr : Double) : Double = {
+        require(hidden2 == 0, "this training step supports one hidden layer; use BulkTrain")
         val K = actions.length
         if (K <= 1) return 0.0
         val sPart = statePart(state)
@@ -231,6 +245,7 @@ final class PolicyModel(
      * Returns the policy loss (negative log-prob of sampled action) BEFORE the update.
      */
     def trainPolicyGradient(state : Array[Double], actions : Array[Array[Double]], sampled : Int, advantage : Double, gameScoreWeight : Double, lr : Double) : Double = {
+        require(hidden2 == 0, "this training step supports one hidden layer; use BulkTrain")
         val K = actions.length
         if (K <= 1) return 0.0                       // forced move: nothing to learn
         val sPart = statePart(state)
@@ -288,16 +303,17 @@ final class PolicyModel(
     def describe : String = s"Policy scorer (state=$dinS + action=$dinA -> hidden=$hidden -> logit, softmax over legal set)"
 
     /** Deep copy — snapshot the trained weights (for best-checkpoint keeping). */
-    def copy : PolicyModel = new PolicyModel(dinS, dinA, hidden, w1s.clone(), w1a.clone(), b1.clone(), w2.clone(), b2)
+    def copy : PolicyModel = new PolicyModel(dinS, dinA, hidden, w1s.clone(), w1a.clone(), b1.clone(), w2.clone(), b2, hidden2, w3.clone(), b3.clone())
 
     /** Overwrite THIS net's weights in place from `o` (same dims). Used by warm-start to
      *  continue from an on-disk checkpoint without rebinding the `val policy` reference. */
     def adopt(o : PolicyModel) : Unit = {
-        require(o.dinS == dinS && o.dinA == dinA && o.hidden == hidden, "PolicyModel.adopt: dim mismatch")
+        require(o.dinS == dinS && o.dinA == dinA && o.hidden == hidden && o.hidden2 == hidden2, "PolicyModel.adopt: dim mismatch")
         System.arraycopy(o.w1s, 0, w1s, 0, w1s.length)
         System.arraycopy(o.w1a, 0, w1a, 0, w1a.length)
         System.arraycopy(o.b1, 0, b1, 0, b1.length)
         System.arraycopy(o.w2, 0, w2, 0, w2.length)
+        System.arraycopy(o.w3, 0, w3, 0, w3.length); System.arraycopy(o.b3, 0, b3, 0, b3.length)
         b2 = o.b2
     }
 }

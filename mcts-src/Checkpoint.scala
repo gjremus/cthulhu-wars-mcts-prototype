@@ -112,6 +112,8 @@ object Checkpoint {
             writeDoubles(pwP, policy.w1s); writeDoubles(pwP, policy.w1a); writeDoubles(pwP, policy.b1); writeDoubles(pwP, policy.w2)
         } finally pwP.close()
 
+        saveLayer2(dir, policy)
+
         // Save value
         val valueOut = new File(dir, "best.value")
         val pwV = new PrintWriter(valueOut)
@@ -224,7 +226,25 @@ object Checkpoint {
      *  a larger layout when the on-disk caps are a subset of the current caps (warm-start
      *  across an environment expansion). Returns None if absent, wrong hidden size, or the
      *  saved caps are not a subset of the current ones. */
+    // second hidden layer, in its own file: "LAYER2 hidden hidden2", then w3, b3 (absent = one hidden layer)
+    private def saveLayer2(dir : File, m : PolicyModel) : Unit = {
+        val f = new File(dir, "best.policy2")
+        if (m.hidden2 == 0) { if (f.exists) f.delete() }
+        else { val pw = new PrintWriter(f); try { pw.println(s"LAYER2 ${m.hidden} ${m.hidden2}"); writeDoubles(pw, m.w3); writeDoubles(pw, m.b3) } finally pw.close() }
+    }
+
     def loadPolicy(dinS : Int, dinA : Int, hidden : Int) : Option[PolicyModel] = {
+        val f2 = new File(policyFile.getParentFile, "best.policy2")
+        if (f2.exists) {
+            ActionFeatures.loadVocab(new File(policyFile.getParentFile, "best.kinds"))
+            val src = Source.fromFile(f2); val h2 = try src.getLines().next().trim.split("\\s+")(2).toInt finally src.close()
+            val l2 = bodyDoubles(f2, 1); val ls = Source.fromFile(policyFile).getLines().take(3).toArray
+            val hdr = ls(1).trim.split("\\s+").map(_.toInt); val ws = bodyDoubles(policyFile, 3)
+            if (hdr(0) != dinS || hdr(1) != dinA || hdr(2) != hidden || ws.length != hidden * (dinS + dinA + 1) + h2) return None
+            val o1 = hidden * dinS; val o2 = o1 + hidden * dinA; val o3 = o2 + hidden
+            return Some(new PolicyModel(dinS, dinA, hidden, ws.slice(0, o1), ws.slice(o1, o2), ws.slice(o2, o3), ws.slice(o3, o3 + h2), ls(2).trim.toDouble,
+                                        h2, l2.slice(0, hidden * h2), l2.slice(hidden * h2, hidden * h2 + h2)))
+        }
         if (!policyFile.exists) return None
         // action-kind vocabulary saved with these weights (absent for pre-2026-12 checkpoints,
         // whose kind slots were assigned in an unrecorded first-seen order)

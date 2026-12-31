@@ -161,7 +161,8 @@ object Features {
         3 +                              // 6. ritual
         4 +                              // 7. turn context
         5 +                              // 7b. phase one-hot (setup/action/gather/firstPlayer/doom)
-        1                                // 8. bias
+        1 +                              // 8. bias
+        ContextFeatures.stateWidth       // 9. context (CW_CONTEXT=1; 0 otherwise)
     }
 
     /** Build the rich feature vector for `me` in the current `game` state. */
@@ -322,6 +323,8 @@ object Features {
         a(cur) = 1.0
         cur += 1
 
+        // --- 9. context -----------------------------------------------------------
+        ContextFeatures.writeState(game, me, a, cur)
         a
     }
 

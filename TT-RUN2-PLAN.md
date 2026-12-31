@@ -344,3 +344,12 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   rank 2, so all 256 hidden units begin as mixes of just two; how much that held older brains back is not measured. Checks: packed and dense outputs agree to 2e-6, gradients
   correct on 900 of 900 weights. Trained on 20 games in 47 seconds it picks the bot's move 52.6% of the time on 4 held-out games (chance 14.7%).
   Packing is slow because the effect features copy the game once per choice (44 per decision), so the first pass takes every 4th decision of all games: about 2 hours.
+- 2026-12-31 11:10, first brain (`Base1`, 1.64M decisions, every 4th of all games): picks the bot's move 68.2% of the time on held-out games, but plays badly without search.
+  About 73 games per seat, stopped early in the first six seats: all 6 books GC 19, CC 15, BG 5, YS 9, SL 8, WW 35% against 92, 58, 60, 73, 78, 79% for the bots; wins 3% against 36%.
+- Why (`SeatProbe.scala`): it copied Moves 2-6% of the time and Attacks 0-19%. The action encoding named the Area but not what is in it, and some facts were nowhere: Gates
+  nobody controls, which faction each seat is, who still has Power, the battle in progress. The caps also cut off 4 of the 21 Areas of the 5-player map, the 5th faction,
+  and 2 of Daemon Sultan's 8 unit classes. Every earlier brain had these gaps.
+- Fix: `ContextFeatures.scala` (CW_CONTEXT=1, facts only) with caps 21 Areas, 5 factions, 8 unit classes (settings in `~/cwo/brain-tools/env-context.sh`), and an optional
+  second hidden layer (64 units). Trained on only 200,000 decisions it reaches 71.4% overall and 22% on Moves; the old encoding with a like amount of data 64.3% and 1%.
+  25 games per seat without search, all 6 books / wins: GC 19 / 6, YS 8 / 5, SL 4 / 1.
+- Next: the same on all games, then `BulkCorrect`: the brain plays each bot's seat and is taught what the bot would have done in the positions the brain gets itself into.

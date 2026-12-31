@@ -136,10 +136,11 @@ object ActionFeatures {
         INTS +                                        // 8. numeric args (cost/amount)
         FLAGS +                                       // 9. menu flags
         1 +                                           // 10. bias
-        ActionEffects.width                           // 11. effect block (CW_EFFECTS=1; 0 otherwise)
+        ActionEffects.width +                         // 11. effect block (CW_EFFECTS=1; 0 otherwise)
+        ContextFeatures.actionWidth                   // 12. context (CW_CONTEXT=1; 0 otherwise)
     }
 
-    private def biasIndex : Int = dim - ActionEffects.width - 1
+    private def biasIndex : Int = dim - ContextFeatures.actionWidth - ActionEffects.width - 1
 
     /** Encode one candidate `action`, seen by `me` in `game`, into a dim-length vector.
      *  `me` is the deciding faction (relative seat 0); faction args are placed relative
@@ -235,6 +236,7 @@ object ActionFeatures {
 
         // --- 11. effects: what the action changes (ActionEffects) --------------------
         ActionEffects.write(game, me, action, a, biasIndex + 1)
+        ContextFeatures.writeAction(game, me, action, a, biasIndex + 1 + ActionEffects.width)
         a
     }
 }
