@@ -18,7 +18,11 @@ object ContextFeatures {
     val enabled : Boolean = sys.env.get("CW_CONTEXT").exists(_.trim == "1")
 
     private val Ids : Array[String] = Array("GC", "CC", "BG", "YS", "SL", "WW", "OW", "AN", "FB", "TS", "DS", "TT")
-    private val IdSlots = 20                       // spare slots for later factions
+    /** CW_UNKNOWN_FACTIONS=GC,..: play these without telling the brain which faction it is (transfer tests). */
+    private val Unknown : Set[String] = sys.env.get("CW_UNKNOWN_FACTIONS").map(_.split(",").map(_.trim).toSet).getOrElse(Set())
+    /** Where "which faction am I" sits in the state vector: [lo, hi). */
+    def myIdRange : (Int, Int) = { val lo = Features.dim - stateWidth; if (enabled) (lo, lo + IdSlots) else (0, 0) }
+    private[cws] val IdSlots = 20                       // spare slots for later factions
     private val Maps = Array("earth33", "earth35", "earth53", "earth55")
     private def F = Features.numFactions
     private def R = Features.maxRegions
@@ -37,7 +41,7 @@ object ContextFeatures {
         val fs = order(game, me); val (regions, ridx) = Features.regionIndexOf(game)
         val seats = game.setup.toArray[Faction]; val mySeat = seats.indexOf(me)
         var cur = base
-        fs.indices.foreach { i => val id = Ids.indexOf(fs(i).short); if (id >= 0) a(cur + i * IdSlots + id) = 1.0 }
+        fs.indices.foreach { i => val id = Ids.indexOf(fs(i).short); if (id >= 0 && !(i == 0 && Unknown(fs(i).short))) a(cur + i * IdSlots + id) = 1.0 }
         cur += F * IdSlots
         fs.indices.foreach { i =>
             if (active(game, fs(i))) a(cur + i * 3) = 1.0

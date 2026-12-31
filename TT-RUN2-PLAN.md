@@ -353,3 +353,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   second hidden layer (64 units). Trained on only 200,000 decisions it reaches 71.4% overall and 22% on Moves; the old encoding with a like amount of data 64.3% and 1%.
   25 games per seat without search, all 6 books / wins: GC 19 / 6, YS 8 / 5, SL 4 / 1.
 - Next: the same on all games, then `BulkCorrect`: the brain plays each bot's seat and is taught what the bot would have done in the positions the brain gets itself into.
+- 2026-12-31 15:10, `Ctx1` (context features, second layer, 1.64M decisions): 76.6% of held-out bot moves; Moves 35%, Attacks 57%. In the bots' seats without search, 240 games each
+  (4, 3 and 5 players), all 6 books / wins: DS 90/10, GC 85/20, AN 69/9, CC 61/20, TS 54/7, YS 37/26, WW 37/14, BG 37/18, OW 33/8, SL 23/10, FB 6/0; together 49/13.
+  Its 330,000 decisions were labelled with the bot's move (`corr1`); `Ctx2` trains on both sets from `Ctx1`.
+- 2026-12-31, owner's go: before step 2, test how much carries over to a faction the brain has never played (`~/cwo/brain-tools/transfer.sh`). GC and AN are each left out, with the
+  faction label always shown or hidden in half of the training decisions; each is then tested untrained and after 10 of its games (TT Leng has 11 finished human games, 7 of them wins).

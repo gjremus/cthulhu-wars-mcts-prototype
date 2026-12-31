@@ -220,6 +220,9 @@ final class BulkNet(val S : Int, val A : Int, val H : Int, seed : Long, val H2 :
         private val sp = new Array[Float](H); private val va = new Array[Float](H); private val tmp = new Array[Float](H); private val acc = new Array[Float](H)
         /** action kind (slot) of the recorded move */
         def chosenKind : Int = { var i = start(chosen); while (i < start(chosen + 1)) { if (idx(i) < ActionFeatures.KindSlots) return idx(i); i += 1 }; 0 }
+        /** leave out "which faction am I" for this record */
+        var hideMe = false
+        private val (idLo, idHi) = ContextFeatures.myIdRange
         var K = 0; var chosen = -1; var label = 0f; var fac = 0; var loss = 0.0; var vloss = 0.0; var valueOut = 0.0; var top1 = false
         def logit(k : Int) : Float = z(k)
 
@@ -242,6 +245,7 @@ final class BulkNet(val S : Int, val A : Int, val H : Int, seed : Long, val H2 :
             pos = at + 4; nz = 0
             fac = b.get(pos); label = b.getFloat(pos + 1); pos += 5
             readVec(b, false); start(0) = nz
+            if (hideMe) { var q = 0; while (q < nz) { if (idx(q) >= idLo && idx(q) < idHi) value(q) = 0f; q += 1 } }
             chosen = b.getShort(pos); K = b.getShort(pos + 2) & 0xffff; pos += 4
             if (K + 1 > start.length) { val s = new Array[Int](K * 2); s(0) = start(0); start = s }
             if (K > z.length) { act = new Array[Float](K * 2 * H); act2 = new Array[Float](K * 2 * HO); z = new Array[Float](K * 2); pr = new Array[Double](K * 2) }
@@ -358,6 +362,12 @@ object BulkTrain {
             val l = scala.io.Source.fromFile(f).mkString.trim
             if (l != s"$S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}") sys.error(s"$f: $l does not match this JVM ($S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}): check CW_KIND_SLOTS / CW_EFFECTS")
         }
+        // transfer tests: --skip-factions leaves out every decision of these factions, --hide-id P hides "which
+        // faction am I" in a share P of the training decisions; skipped factions are evaluated with it hidden.
+        def facs(k : String) = opt(k).map(_.split(",").map(BulkPack.Names.indexOf(_)).toSet).getOrElse(Set[Int]())
+        val skip = facs("--skip-factions"); val only = facs("--only-factions"); val hideP = opt("--hide-id").map(_.toFloat).getOrElse(0f)
+        def wanted(f : Int) = !skip(f) && (only.isEmpty || only(f))
+        if (skip.nonEmpty || only.nonEmpty || hideP > 0) println(s"skip ${skip.map(BulkPack.Names(_))} only ${only.map(BulkPack.Names(_))} hide-id $hideP")
         val net = new BulkNet(S, A, H, 20261231L, opt("--hidden2").map(_.toInt).getOrElse(0))
         opt("--from").foreach { c =>
             System.setProperty("cw.ckpt.dir", c)
@@ -387,7 +397,7 @@ object BulkTrain {
             val total = new Tally
             hold.filter(d == null || _.getParentFile == d).foreach { f =>
                 val b = readChunk(f); val o = offsets(b); val ts = Array.fill(T)(new Tally)
-                par { t => val w = workers(t)(shard(f)); var i = t; while (i < o.length) { w.forward(b, o(i)); ts(t).add(w); i += T } }
+                par { t => val w = workers(t)(shard(f)); var i = t; while (i < o.length) { w.hideMe = skip(b.get(o(i) + 4)); w.forward(b, o(i)); ts(t).add(w); i += T } }
                 ts.foreach(total.merge)
             }
             total
@@ -398,8 +408,8 @@ object BulkTrain {
         val PoolChunks = 8
         val poolsPerEpoch = (train.size + PoolChunks - 1) / PoolChunks
         var step = 0L; var done = 0.0; val total = epochs.toDouble * poolsPerEpoch
-        val rng = new java.util.Random(5L)
-        def load(fs : Vector[File]) = { val bs = fs.map(f => (readChunk(f), shard(f))); (bs, bs.map(x => offsets(x._1))) }
+        val rng = new java.util.Random(5L); val rnd = Array.tabulate(T)(t => new java.util.Random(77L + t))
+        def load(fs : Vector[File]) = { val bs = fs.map(f => (readChunk(f), shard(f))); (bs, bs.map(x => { val o = offsets(x._1); if (skip.isEmpty && only.isEmpty) o else o.filter(p => wanted(x._1.get(p + 4))) })) }
         val t0 = System.nanoTime()
         (1 to epochs).foreach { ep =>
             val order = new scala.util.Random(ep * 7919L).shuffle(train).grouped(PoolChunks).toVector
@@ -416,7 +426,7 @@ object BulkTrain {
                 var at = 0
                 while (at < n) {
                     val end = math.min(n, at + batch); val a0 = at
-                    par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t)(bs(c)._2); w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
+                    par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t)(bs(c)._2); w.hideMe = hideP > 0 && rnd(t).nextFloat() < hideP; w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
                     step += 1
                     val frac = (done + at.toDouble / n) / total
                     val lr = lr0 * math.min(1.0, step / 500.0) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.Pi * frac)))
@@ -444,6 +454,10 @@ object BulkTrain {
                     println(f"  epoch $ep pool ${gi + 1}/${order.size} ${x.line} | ${el / 60}%.1f min, about ${el / 60 * (total - done) / done}%.0f min left") }
             }
             println(s"epoch $ep  train   ${epT.line}")
+            // inputs never seen in training keep their random starting weights, which is noise for a faction or an
+            // action kind the brain has not met: set them to zero (they can still be learned later)
+            if (opt("--from").isEmpty) Seq((net.oPS, S), (net.oPA, A), (net.oVS, S)).foreach { case (o, n) => for (i <- 0 until n) {
+                val b = o + i * H; if ((0 until H).forall(j => m2(b + j) == 0f)) for (j <- 0 until H) net.w(b + j) = 0f } }
             val h = evaluate()
             println(s"epoch $ep  holdout ${h.line}\n          ${h.byFaction}\n          ${h.byKind}")
             if (dirs.length > 1) dirs.foreach(d => println(s"          ${d.getName}: ${evaluate(d).line}"))
