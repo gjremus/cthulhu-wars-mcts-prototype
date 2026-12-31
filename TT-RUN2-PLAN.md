@@ -325,3 +325,12 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   Gates. Now set in `SelfPlay.scala` (`houseOptions`; build `v2744-settings`) and in the generator. The set in `~/cwo/bot-corpus-v2744` was stopped at 6,341 games,
   comparison only. Health check with the settings, 420 games: no crashes, Summons healthy, all 6 books OW 40%, WW 70%, SL 82%. Full set restarted in
   `~/cwo/bot-corpus-v2744-settings`; 60 of 60 samples replay to the end, 39,738 of 39,766 decisions legal.
+- 2026-12-30 21:20, full check of the new set (`~/cwo/bot-corpus-v2744-settings`): 10,002 games, 1 stopped (BG bot swapping its gate keeper for ever; fixed by the CWO
+  session in 8849ec87, not live). Settings right in every game; Earth maps only; neutral Monsters in 24.7%; no other neutral units. Summons 92-117% of healthy in all 11
+  factions. All 6 books: GC 93, CC 64, BG 56, YS 74, SL 74, WW 69, OW 41, AN 84, FB 73, TS 61, DS 92%. WW is low because of High Priests: 63% with, 76% without, 79% in plain
+  4-player games (= healthy). YS 73% in plain 4-player games against 85% healthy: no explanation yet. No winner: 164 (116 with 3 players). DS demands 3,413, unpaid 6; those 6 are
+  its only wins with fewer than 6 books, of 288. Replay on `v2744-botpay` running.
+- Older plateau (arena score files, healthy bots): it was a decline, not a plateau. Average doom first to last fifth of the run: R28 7.5 -> 6.2, R29 10.4 -> 8.4,
+  R36 6.5 -> 3.1, R37 9.2 -> 3.0; R39 flat at 9 then 7. One win in about 5,850 games. The 2026-09-19 code of that mode trained the policy on its own moves, weighted by how
+  much better search rated the chosen move than the average one, and a resumed run had no bot games mixed in. So it mostly reinforced its own weak play: the leading explanation,
+  not proven (code of late August to mid September is not in git).
