@@ -79,8 +79,13 @@ object TrainTrace {
                         }
                     case None =>
                         def walk(d : File) : Vector[File] = Option(d.listFiles).map(_.toVector).getOrElse(Vector()).flatMap(f => if (f.isDirectory) walk(f) else Vector(f))
+                        // known-winners.tsv (game name <tab> winner): games whose recorded end the replay cannot
+                        // reach, e.g. Daemon Sultan winning on an unpaid demand (random auction timer)
+                        val kw = new File(c, "known-winners.tsv")
+                        val known : Map[String, KnownOutcome] = if (!kw.exists) Map() else readLines(kw).map(_.split("\t")).filter(_.length >= 2)
+                            .map(r => (r(0) + ".log") -> KnownOutcome(r(1).split(",").toSet, Map(), Set(), wholeGame = true)).toMap
                         walk(c).filter(f => f.getName.endsWith(".trace") || f.getName.endsWith(".txt") || f.getName.endsWith(".log"))
-                               .filterNot(_.getName == "corpus_files.txt").sortBy(_.getPath).map(f => Entry(f.getPath, 1.0, 1.0, None))
+                               .filterNot(_.getName == "corpus_files.txt").sortBy(_.getPath).map(f => Entry(f.getPath, 1.0, 1.0, known.get(f.getName)))
                 }
         }
     }

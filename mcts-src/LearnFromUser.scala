@@ -24,7 +24,9 @@ import scala.collection.mutable.ArrayBuffer
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Final result of a game known from outside the replay (tt-corpus manifest). */
-final case class KnownOutcome(winners : Set[String], doom : Map[String, Int], allSB : Set[String])
+final case class KnownOutcome(winners : Set[String], doom : Map[String, Int], allSB : Set[String],
+                              /** the log is the whole game: label its final state as self-play does, with these winners */
+                              wholeGame : Boolean = false)
 
 object KnownOutcome {
     /** manifest columns: winners "TT" / "GC,DS"; field "BG=33/6sb YS=32/6sb TT=29/6sb ..." */
@@ -56,7 +58,9 @@ object LearnFromUser {
     }
 
     val SampleEvery : Int = sys.env.get("CW_SAMPLE_EVERY").map(_.trim.toInt).getOrElse(1)
-    private def sampleOffset(log : LoadedLog) : Int = if (SampleEvery <= 1) 0 else math.abs(log.name.hashCode % SampleEvery)
+    // CW_SAMPLE_SHIFT=0..K-1 picks a different, non-overlapping 1/K of the decisions
+    private val SampleShift : Int = sys.env.get("CW_SAMPLE_SHIFT").map(_.trim.toInt).getOrElse(0)
+    private def sampleOffset(log : LoadedLog) : Int = if (SampleEvery <= 1) 0 else math.abs(log.name.hashCode % SampleEvery) + SampleShift
 
     def fromLog(log : LoadedLog, setup : GameSetup, policyFactions : Option[Set[Faction]],
                 known : Option[KnownOutcome]) : GameExamples = {
@@ -98,12 +102,15 @@ object LearnFromUser {
         val (winners, labelSource) : ($[Faction], String) =
             if (result.over) (result.winners, "replay")
             else known match {
+                case Some(k) if k.wholeGame && result.performed == result.total =>
+                    (setup.seating.filter(f => k.winners.contains(f.short)).foldRight($[Faction]())(_ :: _), "known")
+                case Some(k) if k.wholeGame => ($[Faction](), "none")
                 case Some(k) => (setup.seating.filter(f => k.winners.contains(f.short)).foldRight($[Faction]())(_ :: _), "manifest")
                 case None    => ($[Faction](), "none")
             }
 
         val labelled : List[Example] = labelSource match {
-            case "replay" =>
+            case "replay" | "known" =>
                 val shaping = trajectory match { case null => Map[Faction, Double]() case t => t.score(g) }
                 exArr.indices.foreach { k =>
                     val e = exArr(k)

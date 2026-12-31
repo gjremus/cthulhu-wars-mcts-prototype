@@ -337,3 +337,10 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-30 22:33: replay of the new set on `v2744-botpay` done. All 10,002 games play every recorded move; 9,999 reach the same end and winner. The other 3 are Daemon Sultan
   wins by an unpaid demand, where the auction timer is random on replay: leave them out. 6,913,040 of 6,919,645 decisions legal (99.9%). Doom equal in all but one game.
   The set passes. Step 1 (new brain from scratch on these games, then tested in each bot's seat) waits for the owner's go.
+- 2026-12-31 08:56, owner's go for step 1, with the 3 Daemon Sultan unpaid-demand wins included ("it happens sometimes"): this replaces "leave them out" above.
+  `known-winners.tsv` beside the games names their winner, and the loader labels them like any finished game.
+- 2026-12-31 09:30: `BulkTrain.scala` streams the whole set from disk (the old trainer fits about 120,000 of 6.9M decisions in memory). Two other differences: Adam in
+  batches with a falling step size instead of plain steps of 0.0001, and random starting weights. `PolicyModel.initial` / `MLPModel.initial` start from a sine pattern of
+  rank 2, so all 256 hidden units begin as mixes of just two; how much that held older brains back is not measured. Checks: packed and dense outputs agree to 2e-6, gradients
+  correct on 900 of 900 weights. Trained on 20 games in 47 seconds it picks the bot's move 52.6% of the time on 4 held-out games (chance 14.7%).
+  Packing is slow because the effect features copy the game once per choice (44 per decision), so the first pass takes every 4th decision of all games: about 2 hours.
