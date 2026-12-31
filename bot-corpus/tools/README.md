@@ -5,4 +5,4 @@
 - `chk.py <dir> [players]`: per-faction health check (Summons, all 6 books, wins) against healthy bots. Run it after every engine update.
 - `negotiations.py` (run inside the set's folder): how often the Daemon Sultan demand is unpaid, and who refuses in each auction.
 - `rep.sh <gamesDir> <out>`: replay the games on the brain's engine. `anopt.sh`: The Ancients by option (paths of the first set).
-- `gen.sh` still has the first set's build path; point it at the build in use.
+- `gen.sh <games per worker> <workers> <outDir> <tag> [classpath file]`: run the generator in parallel.
