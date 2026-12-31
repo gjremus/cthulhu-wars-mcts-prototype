@@ -316,7 +316,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2026-12-30, owner approved: (1) the CWO session fixes the BG/FB/TS negotiation, and later the iGOO limits; (2) then a fresh set of 10,000 bot games:
   Earth maps, core neutral Monsters in 25% of games, no iGOOs, Terrors or neutral Cultists (the bots have no real rules for the last two). Generator
   ready in `bot-corpus/tools` and tested on 20 games. The set in `~/cwo/bot-corpus-v2741` is for comparison only. Training still waits for the owner's go.
-- 2026-12-30 19:00: brain ported to 12557a8c (Homebrew v2.744 plus the Azathoth demand rule for every bot; not live yet), build `v2744-botpay`. ScoringTest and
+- 2026-12-30 18:45: brain ported to 12557a8c (Homebrew v2.744 plus the Azathoth demand rule for every bot; not live yet), build `v2744-botpay`. ScoringTest and
   PerGameStateTest pass; 60 of 60 replays reach the same stop point. Health check on 420 new games: no crashes, Summons 85-101% of healthy, 164 demands and 0 unpaid
   (before: 37 of 2,047). Full set started: 10,003 games in `~/cwo/bot-corpus-v2744`.
 - 64 searches, round-12 brain, old bots, 48 games: 5 all 6 (10%), 1 win, books 4.25, doom 14.0. At 640: 6 of 16 (38%), 1 win, 4.81, 14.3.
