@@ -331,6 +331,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   4-player games (= healthy). YS 73% in plain 4-player games against 85% healthy: no explanation yet. No winner: 164 (116 with 3 players). DS demands 3,413, unpaid 6; those 6 are
   its only wins with fewer than 6 books, of 288. Replay on `v2744-botpay` running.
 - Older plateau (arena score files, healthy bots): it was a decline, not a plateau. Average doom first to last fifth of the run: R28 7.5 -> 6.2, R29 10.4 -> 8.4,
-  R36 6.5 -> 3.1, R37 9.2 -> 3.0; R39 flat at 9 then 7. One win in about 5,850 games. The 2026-09-19 code of that mode trained the policy on its own moves, weighted by how
+  R36 6.5 -> 3.1, R37 9.2 -> 3.0; R39 flat at 9 then 7. One win in about 5,960 games. The 2026-09-19 code of that mode trained the policy on its own moves, weighted by how
   much better search rated the chosen move than the average one, and a resumed run had no bot games mixed in. So it mostly reinforced its own weak play: the leading explanation,
   not proven (code of late August to mid September is not in git).
+- 2026-12-30 22:33: replay of the new set on `v2744-botpay` done. All 10,002 games play every recorded move; 9,999 reach the same end and winner. The other 3 are Daemon Sultan
+  wins by an unpaid demand, where the auction timer is random on replay: leave them out. 6,913,040 of 6,919,645 decisions legal (99.9%). Doom equal in all but one game.
+  The set passes. Step 1 (new brain from scratch on these games, then tested in each bot's seat) waits for the owner's go.
