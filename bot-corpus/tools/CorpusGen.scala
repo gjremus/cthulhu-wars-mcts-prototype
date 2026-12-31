@@ -4,7 +4,8 @@ import hrf.colmat._
 
 // Bot-only training games in server-log format (version, name, setup line, one action per line).
 // Owner's choices (2026-12-30): Earth maps only; the seven core neutral Monsters in 25% of games; no
-// iGOOs, neutral Terrors or neutral Cultists, which the bots are not tuned for.
+// iGOOs, neutral Terrors or neutral Cultists, which the bots are not tuned for. Always: OW needs 10 Gates
+// with 4 players, OW's Mutants cost 1 Power, and Demand Sacrifice needs Tsathoggua (each when its faction plays).
 // args: <games> <pool e.g. GC,CC,SL> <outDir> <tag>
 object CorpusGen {
     def main(args : Array[String]) {
@@ -17,7 +18,7 @@ object CorpusGen {
         def coin(p : Double) = rnd.nextDouble() < p
 
         val nms : $[GameOption] = $(UseGhast, UseGug, UseShantak, UseStarVampire, UseVoonith, UseDimensionalShamblers, UseGnorri)
-        val toggles : $[GameOption] = $(Opener4P10Gates, DemandTsathoggua, NeutralSpellbooks, IceAgeAffectsLethargy, GateDiplomacy, AsyncActions)
+        val toggles : $[GameOption] = $(NeutralSpellbooks, IceAgeAffectsLethargy, GateDiplomacy, AsyncActions)
 
         def ask(g : Game, c : Continue) : Action = c match {
             case Force(a) => a
@@ -49,7 +50,9 @@ object CorpusGen {
             val o2 : $[GameOption] = if (coin(0.5)) hp else none
             val o4 : $[GameOption] = toggles.%(_ => coin(0.3))
             val o5 : $[GameOption] = $(map)
-            val options : $[GameOption] = o1 ++ o2 ++ o4 ++ o5
+            val ow : $[GameOption] = if (!seating.contains(OW)) none else if (pc == 4) $(Opener4P10Gates, OpenerCheapMutants) else $(OpenerCheapMutants)
+            val sl : $[GameOption] = if (seating.contains(SL)) $(DemandTsathoggua) else none
+            val options : $[GameOption] = o1 ++ o2 ++ o4 ++ ow ++ sl ++ o5
             AllBots.reset()
             val game = new Game(board, track, seating, true, options)
             val ser = new Serialize(game)

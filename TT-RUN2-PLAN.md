@@ -320,3 +320,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   PerGameStateTest pass; 60 of 60 replays reach the same stop point. Health check on 420 new games: no crashes, Summons 85-101% of healthy, 164 demands and 0 unpaid
   (before: 37 of 2,047). Full set started: 10,003 games in `~/cwo/bot-corpus-v2744`.
 - 64 searches, round-12 brain, old bots, 48 games: 5 all 6 (10%), 1 win, books 4.25, doom 14.0. At 640: 6 of 16 (38%), 1 win, 4.81, 14.3.
+- 2026-12-30 19:35, owner's fixed settings for every game: OW needs 10 Gates (4 players), Demand Sacrifice needs Tsathoggua, OW Mutants cost 1 Power
+  (`OpenerCheapMutants`, which also asks for units at 3 enemy Gates). All earlier self-play and full-strength arenas had none of them: a 4-player OW bot needed 12
+  Gates. Now set in `SelfPlay.scala` (`houseOptions`; build `v2744-settings`) and in the generator. The set in `~/cwo/bot-corpus-v2744` was stopped at 6,341 games,
+  comparison only. Health check with the settings, 420 games: no crashes, Summons healthy, all 6 books OW 40%, WW 70%, SL 82%. Full set restarted in
+  `~/cwo/bot-corpus-v2744-settings`; 60 of 60 samples replay to the end, 39,738 of 39,766 decisions legal.

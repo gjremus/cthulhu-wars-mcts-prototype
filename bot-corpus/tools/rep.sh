@@ -1,5 +1,5 @@
 # rep.sh <gamesDir> <out> [workers] : replay each game on the brain's engine
-CP=$(cat ~/cwo/brain-cp-v2740-botfix.txt); ls $1/*.log | split -n r/${3:-4} - /tmp/rep.; cd /tmp
+CP=$(cat ~/cwo/brain-cp-v2744-botpay.txt); ls $1/*.log | split -n r/${3:-4} - /tmp/rep.; cd /tmp
 for x in /tmp/rep.??; do nice -n 5 /usr/lib/jvm/zulu21/bin/java -Xmx1300m -Xss32m -XX:+UseSerialGC -cp "$CP" cws.GameLog $(cat $x) 2>/dev/null | grep -a "performed\|dec=" > $x.out & done; wait; cat /tmp/rep.??.out > $2; rm -f /tmp/rep.??*
 python3 - $2 <<'P'
 import re,sys

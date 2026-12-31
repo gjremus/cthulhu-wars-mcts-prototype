@@ -65,6 +65,13 @@ object SelfPlay {
     def focusFaction : Option[Faction] =
         sys.env.get("CW_FOCUS").map(_.trim).filter(_.nonEmpty).map(c => Serialize.parseFaction(c).getOrElse(sys.error("CW_FOCUS: unknown faction " + c)))
     def brainSeats : $[Faction] = focusFaction.map(f => $(f)).getOrElse(fixedSeating)
+    /** The owner's fixed game settings (2026-12-30), each applied when its faction plays: OW needs 10 Gates in
+     *  4-player games (the engine already asks for 10 with 3 players), OW's Mutants cost 1 Power (with the
+     *  harder "units at 3 enemy Gates" requirement that comes with that option), Demand Sacrifice needs Tsathoggua. */
+    def houseOptions(seats : List[Faction]) : List[GameOption] =
+        (if (seats.contains(OW) && seats.size == 4) List(Opener4P10Gates) else Nil) ++
+        (if (seats.contains(OW)) List(OpenerCheapMutants) else Nil) ++
+        (if (seats.contains(SL)) List(DemandTsathoggua) else Nil)
     private val defaultOpponents = List(GC, CC, BG, YS, SL, OW, AN, WW, FB)
     private val focusCounter = new java.util.concurrent.atomic.AtomicLong(0)
     def focusGame(f : Faction, logged : Boolean = false) : Game = {
@@ -81,7 +88,8 @@ object SelfPlay {
             case 5 => (EarthMap5, MapEarth55)
             case _ => (EarthMap4v35, MapEarth35)
         }
-        new Game(board, GameLog.track(players), seat.foldRight($[Faction]())(_ :: _), logged, $(mapOpt))
+        new Game(board, GameLog.track(players), seat.foldRight($[Faction]())(_ :: _), logged,
+            (mapOpt :: houseOptions(seat)).foldRight($[GameOption]())(_ :: _))
     }
 
     /** Same board/seating as newGame() but with logging ON and the MapEarth35 option
@@ -156,7 +164,8 @@ object SelfPlay {
         val (seating, track) = envSeating()
         if (regions > Features.maxRegions)
             println(s"NOTE: map has $regions regions > CW_MAX_REGIONS=${Features.maxRegions}; raise the cap to encode them all (encoder stays bounds-safe).")
-        val opts = if (logged) $(mapOpt) else $[GameOption]()
+        val house = houseOptions(seating.toList).foldRight($[GameOption]())(_ :: _)
+        val opts = if (logged) $(mapOpt) ++ house else house
         new Game(board, track, seating, logged, opts)
     }
 
