@@ -409,6 +409,7 @@ object BulkTrain {
         val poolsPerEpoch = (train.size + PoolChunks - 1) / PoolChunks
         var step = 0L; var done = 0.0; val total = epochs.toDouble * poolsPerEpoch
         val rng = new java.util.Random(5L); val rnd = Array.tabulate(T)(t => new java.util.Random(77L + t))
+        val warm = opt("--warmup").map(_.toDouble).getOrElse(500.0)      // steps to reach the full step size
         def load(fs : Vector[File]) = { val bs = fs.map(f => (readChunk(f), shard(f))); (bs, bs.map(x => { val o = offsets(x._1); if (skip.isEmpty && only.isEmpty) o else o.filter(p => wanted(x._1.get(p + 4))) })) }
         val t0 = System.nanoTime()
         (1 to epochs).foreach { ep =>
@@ -429,7 +430,7 @@ object BulkTrain {
                     par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t)(bs(c)._2); w.hideMe = hideP > 0 && rnd(t).nextFloat() < hideP; w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
                     step += 1
                     val frac = (done + at.toDouble / n) / total
-                    val lr = lr0 * math.min(1.0, step / 500.0) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.Pi * frac)))
+                    val lr = lr0 * math.min(1.0, step / warm) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.Pi * frac)))
                     val c1 = 1 - math.pow(0.9, step.toDouble); val c2 = math.sqrt(1 - math.pow(0.999, step.toDouble))
                     val rate = (lr * c2 / c1).toFloat; val inv = 1f / (end - a0)
                     par { t =>

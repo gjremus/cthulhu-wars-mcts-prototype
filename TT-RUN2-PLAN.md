@@ -358,3 +358,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   Its 330,000 decisions were labelled with the bot's move (`corr1`); `Ctx2` trains on both sets from `Ctx1`.
 - 2026-12-31, owner's go: before step 2, test how much carries over to a faction the brain has never played (`~/cwo/brain-tools/transfer.sh`). GC and AN are each left out, with the
   faction label always shown or hidden in half of the training decisions; each is then tested untrained and after 10 of its games (TT Leng has 11 finished human games, 7 of them wins).
+- 2026-12-31 17:34, `Ctx2` (corrections from `corr1`): all 6 books 55.5%, wins 16.7% over 2,640 games in the 11 seats (Ctx1: 48.8 and 13.3). Weakest: SL 25/12, FB 29/5, OW 34/10.
+- 2026-12-31 20:55, transfer test, 120 games each without search, all 6 books / wins. Brain trained on half of the bot games and `corr1`, without the tested faction's decisions.
+  GC (bot 92/23, full brain `Ctx2` 80/19): never trained 42/12, after 10 games 75/16; label hidden half the time 53/12 and 78/12.
+  AN (bot 85/14, full brain 72/9): never trained 3/1, after 10 games 55/10; label hidden half the time 0/0 and 40/5.
+  A first tuning on the 10 games was too weak (the step size never got past its warm-up): GC 55/12 and 52/17, AN 2/0 and 5/0. Settings that work: 20 epochs, lr 0.0007,
+  batch 64, warm-up 50 steps. Hiding the faction label does not clearly help, so it stays shown.
