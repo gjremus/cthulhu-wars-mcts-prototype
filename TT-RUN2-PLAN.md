@@ -369,3 +369,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2027-01-01 00:38, all 38 human games with Tcho-Tcho packed on the 17 engines they were played on (`BulkPack --focus TT --partial`), with the tribe (Leng, Tsang, Sarkomand) now in
   the context features. 4,541 decisions. Leng: 7 wins, 4 losses, 5 openings. Game 486 ended as a "win" with 5 spellbooks: not a win by the owner's rule, left out of training.
 - Held-out check (tuned without 2 Leng wins and 1 loss): the match with the human move rises from 51% to 58% (Leng wins only), 60% (Leng, wins three times), 60-61% (plus the other tribes' games).
+- 2027-01-01, step 2 result. Leng against 3 full-strength bots, Earth 4-player, no search, 200 games each (same seeds), all 6 books / wins: untrained `Ctx2` 20 / 0 (1 win, 0.5%);
+  all human games 4 epochs 42 / 17; all human games 15 epochs (`Leng-all15`) 59 / 28; Leng games only, 15 epochs 47 / 20. `Leng-all15` on 400 fresh games: 58 / 21, the number to use
+  (the 28 was the best of three). Every win had all 6 books; no game had more books than requirements met. 180 logged games (`SeatLog.scala`) agree: 54 / 23.
+  Still missing most often: 3 Elder Signs at once (38% of the 400 games). Snapshot: `~/cwo/brain-snapshots/tt-leng-2027-01-01`.
