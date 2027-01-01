@@ -227,6 +227,8 @@ final class BulkNet(val S : Int, val A : Int, val H : Int, seed : Long, val H2 :
         def chosenKind : Int = { var i = start(chosen); while (i < start(chosen + 1)) { if (idx(i) < ActionFeatures.KindSlots) return idx(i); i += 1 }; 0 }
         /** leave out "which faction am I" for this record */
         var hideMe = false
+        /** train only the value net on this record */
+        var valueOnly = false
         private val (idLo, idHi) = ContextFeatures.myIdRange
         var K = 0; var chosen = -1; var label = 0f; var fac = 0; var loss = 0.0; var vloss = 0.0; var valueOut = 0.0; var top1 = false
         def logit(k : Int) : Float = z(k)
@@ -264,6 +266,7 @@ final class BulkNet(val S : Int, val A : Int, val H : Int, seed : Long, val H2 :
             vloss = if (label < 0) 0.0 else -(label * math.log(math.max(1e-9, valueOut)) + (1 - label) * math.log(math.max(1e-9, 1 - valueOut)))
             // policy
             loss = 0; top1 = false
+            if (valueOnly) chosen = -1
             if (chosen >= 0 && K > 1) {
                 System.arraycopy(w, oPB, sp, 0, H)
                 i = 0; while (i < start(0)) { axpy(value(i), w, oPS + idx(i) * H, sp, 0); i += 1 }
@@ -388,6 +391,10 @@ object BulkTrain {
             scala.io.Source.fromFile(f).getLines().drop(1).foreach { l => val Array(v, k) = l.split("\t", 2); if (v.toInt < KS - 4) m(v.toInt) = ActionFeatures.slotFor(k) }
             (f.getParent + "#" + f.getName.drop(6).take(2)) -> m
         }.toMap
+        // --value-only DIR,..: these training dirs teach the value net only, not the moves
+        val voDirs = opt("--value-only").map(_.split(",").map(new File(_).getPath).toSet).getOrElse(Set[String]())
+        val voMaps = remaps.toVector.collect { case (k, m) if voDirs(k.split("#")(0)) => m }
+        if (voDirs.nonEmpty) { require(voMaps.nonEmpty, "--value-only dirs are not among the training dirs"); println("value only: " + voDirs.mkString(", ")) }
         println(s"kinds: ${ActionFeatures.vocabSize}, overflowing: ${ActionFeatures.vocabOverflow}")
         def shard(f : File) = f.getParent + "#" + f.getName.split("-")(1)
         val train = files.filter(f => f.getName.startsWith("train-") && !evalDirs.contains(f.getParentFile)).take(opt("--max-chunks").map(_.toInt).getOrElse(Int.MaxValue))
@@ -402,7 +409,7 @@ object BulkTrain {
             val total = new Tally
             hold.filter(d == null || _.getParentFile == d).foreach { f =>
                 val b = readChunk(f); val o = offsets(b); val ts = Array.fill(T)(new Tally)
-                par { t => val w = workers(t); w.remap = remaps(shard(f)); var i = t; while (i < o.length) { w.hideMe = skip(b.get(o(i) + 4)); w.forward(b, o(i)); ts(t).add(w); i += T } }
+                par { t => val w = workers(t); w.remap = remaps(shard(f)); w.valueOnly = false; var i = t; while (i < o.length) { w.hideMe = skip(b.get(o(i) + 4)); w.forward(b, o(i)); ts(t).add(w); i += T } }
                 ts.foreach(total.merge)
             }
             total
@@ -432,7 +439,7 @@ object BulkTrain {
                 var at = 0
                 while (at < n) {
                     val end = math.min(n, at + batch); val a0 = at
-                    par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t); w.remap = bs(c)._2; w.hideMe = hideP > 0 && rnd(t).nextFloat() < hideP; w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
+                    par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t); w.remap = bs(c)._2; w.valueOnly = voMaps.exists(_ eq w.remap); w.hideMe = hideP > 0 && rnd(t).nextFloat() < hideP; w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
                     step += 1
                     val frac = (done + at.toDouble / n) / total
                     val lr = lr0 * math.min(1.0, step / warm) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.Pi * frac)))

@@ -375,3 +375,9 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   Still missing most often: 3 Elder Signs at once (38% of the 400 games). Snapshot: `~/cwo/brain-snapshots/tt-leng-2027-01-01`.
 - 2027-01-01, `Leng-all15` with a 32-branch search, 204 games: all 6 books 64%, wins 32% (65). The same 204 line-ups without search: 60% and 22% (44). About 2 chances in 100 that
   a gap this size in wins is luck. About 140 s a game with 6 games running at once. 320 branches not tested. Step 3 waits for the owner's go.
+- 2027-01-01, owner's go for step 3 (self-play with a 32-branch search). Proposed targets: 40% wins with the search, 30% without; stop and report after two rounds in a row without a gain.
+- Step 3 code: `BulkSelfPlay.scala` plays the focus seat with a search against the tuned bots and writes BulkTrain records (move target = the search's most visited move, value label =
+  the existing scoring, wins and other games in separate folders; 5% of moves drawn from the visit counts for variety; "won" needs all 6 books). `BulkTrain --value-only` lets a
+  folder teach only the value net. Round 1: 420 games with 32 branches from `Leng-all15`. Each round is tested without search on 400 line-ups and with 32 branches on 200, same as before.
+- To fix before Tsang and Sarkomand are trained: the 256 action-kind slots are full since the human games were added. The last 4 slots are shared by about 30 rare kinds, among them
+  several Idolatry and Doomsday actions (the log line "overflowing: 0" is wrong after a saved vocabulary is loaded). Leng's own actions have their own slots, except any met later.
