@@ -113,20 +113,24 @@ object BulkPack {
         val es = TrainTrace.entries(args(0)).zipWithIndex.filter(_._2 % sn == si).map(_._1).take(opt("--max-games").map(_.toInt).getOrElse(Int.MaxValue))
         val buf = ByteBuffer.allocate(1 << 25).order(ByteOrder.LITTLE_ENDIAN)
         val train = new Sink(out, "train", si, buf); val hold = new Sink(out, "hold", si, buf)
+        // --focus TT: only this faction's decisions. --partial: also games without an ending (moves, no value label)
+        // and replays that stop early. An entry with policy weight 0 gives value labels only.
+        val focus = opt("--focus").map(c => Serialize.parseFaction(c).get); val partial = args.contains("--partial")
         var games = 0; var skipped = 0; var noLabel = 0; var known = 0; var cands = 0L; var polN = 0L
         val t0 = System.nanoTime()
         es.foreach { e =>
-            LearnFromUser.fromFile(e.path, None, e.known) match {
-                case Some(ge) if ge.result.performed == ge.result.total =>
+            LearnFromUser.fromFile(e.path, focus.map(Set(_)), e.known) match {
+                case Some(ge) if partial || ge.result.performed == ge.result.total =>
                     val sink = if (isHoldout(ge.name, holdF)) hold else train
                     if (ge.labelSource == "none") { noLabel += 1; println(s"NOLABEL ${ge.name}") }
                     if (ge.labelSource == "known") { known += 1; println(s"KNOWN ${ge.name} winners=${ge.winners.map(_.short).mkString(",")}") }
                     val pols = ge.policy.iterator.buffered
+                    if (ge.value.isEmpty && partial && e.policyWeight > 0) pols.foreach { p => polN += 1; cands += p.actions.length; record(buf, focus.get, -1.0, p.state, p); sink.write() }
                     ge.value.foreach { v =>
                         // value and policy examples of one decision share the state array
                         val p = if (pols.hasNext && (pols.head.state eq v.features)) pols.next() else null
                         if (p != null) { polN += 1; cands += p.actions.length }
-                        record(buf, v.faction, v.label, v.features, p); sink.write()
+                        if (focus.forall(_ == v.faction)) { record(buf, v.faction, v.label, v.features, if (e.policyWeight > 0) p else null); sink.write() }
                     }
                     if (ge.value.nonEmpty && pols.hasNext) sys.error(s"${ge.name}: policy and value examples out of step")
                     games += 1
@@ -137,6 +141,7 @@ object BulkPack {
         train.close(); hold.close()
         ActionFeatures.saveVocab(new File(out, f"kinds-$si%02d.txt"))
         val pw = new PrintWriter(new File(out, f"dims-$si%02d.txt")); pw.println(s"${Features.dim} ${ActionFeatures.dim} ${ActionFeatures.KindSlots} ${ActionEffects.width}"); pw.close()
+        if (partial) println("GAME " + es.map(e => new File(e.path).getName).mkString(","))
         println(f"DONE games=$games skipped=$skipped nolabel=$noLabel known=$known train=${train.recs} hold=${hold.recs} policy=$polN avgChoices=${cands.toDouble / math.max(1, polN)}%.1f overflowKinds=${ActionFeatures.vocabOverflow} ${(System.nanoTime() - t0) / 1e9}%.0fs")
     }
 
@@ -210,7 +215,7 @@ final class BulkNet(val S : Int, val A : Int, val H : Int, seed : Long, val H2 :
     }
 
     /** Per-thread scratch: forward/backward for one record. `remap` maps packed action indices to this net's. */
-    final class Worker(remap : Array[Int]) {
+    final class Worker(var remap : Array[Int]) {
         val grad = new Array[Float](BulkNet.this.size)
         def zero() : Unit = java.util.Arrays.fill(grad, 0f)
         private val MaxNZ = 1 << 20
@@ -357,7 +362,9 @@ object BulkTrain {
         val lr0 = opt("--lr").map(_.toDouble).getOrElse(0.001); val batch = opt("--batch").map(_.toInt).getOrElse(512)
         val T = opt("--threads").map(_.toInt).getOrElse(8); val tag = opt("--tag").getOrElse("Bulk")
         val S = Features.dim; val A = ActionFeatures.dim
-        val files = dirs.toVector.flatMap(_.listFiles.toVector.sortBy(_.getName))
+        // --eval DIR,..: these dirs are never trained on; all their records are evaluated after each epoch
+        val evalDirs = opt("--eval").map(_.split(",").toVector.map(new File(_))).getOrElse(Vector())
+        val files = (dirs.toVector ++ evalDirs).flatMap(_.listFiles.toVector.sortBy(_.getName))
         files.filter(_.getName.startsWith("dims-")).foreach { f =>
             val l = scala.io.Source.fromFile(f).mkString.trim
             if (l != s"$S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}") sys.error(s"$f: $l does not match this JVM ($S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}): check CW_KIND_SLOTS / CW_EFFECTS")
@@ -383,21 +390,19 @@ object BulkTrain {
         }.toMap
         println(s"kinds: ${ActionFeatures.vocabSize}, overflowing: ${ActionFeatures.vocabOverflow}")
         def shard(f : File) = f.getParent + "#" + f.getName.split("-")(1)
-        val train = files.filter(_.getName.startsWith("train-")).take(opt("--max-chunks").map(_.toInt).getOrElse(Int.MaxValue))
-        val hold = files.filter(_.getName.startsWith("hold-"))
+        val train = files.filter(f => f.getName.startsWith("train-") && !evalDirs.contains(f.getParentFile)).take(opt("--max-chunks").map(_.toInt).getOrElse(Int.MaxValue))
+        val hold = files.filter(f => f.getName.startsWith("hold-") || (f.getName.startsWith("train-") && evalDirs.contains(f.getParentFile)))
         println(s"train chunks ${train.size}, holdout chunks ${hold.size}; S=$S A=$A H=$H weights=${net.size} lr=$lr0 batch=$batch epochs=$epochs")
 
         val pool = Executors.newFixedThreadPool(T + 1, (r : Runnable) => { val t = new Thread(r); t.setDaemon(true); t })
         def par(f : Int => Unit) : Unit = (0 until T).map(t => pool.submit((() => { f(t); null }) : Callable[Null])).foreach(_.get())
-        val workers = Array.fill(T)(remaps.map { case (k, m) => k -> new net.Worker(m) })
-        // workers of one thread share nothing but the net; each shard's worker has its own gradient
-        val shards = remaps.keys.toVector.sorted
+        val workers = Array.fill(T)(new net.Worker(null))
 
         def evaluate(d : File = null) : Tally = {
             val total = new Tally
             hold.filter(d == null || _.getParentFile == d).foreach { f =>
                 val b = readChunk(f); val o = offsets(b); val ts = Array.fill(T)(new Tally)
-                par { t => val w = workers(t)(shard(f)); var i = t; while (i < o.length) { w.hideMe = skip(b.get(o(i) + 4)); w.forward(b, o(i)); ts(t).add(w); i += T } }
+                par { t => val w = workers(t); w.remap = remaps(shard(f)); var i = t; while (i < o.length) { w.hideMe = skip(b.get(o(i) + 4)); w.forward(b, o(i)); ts(t).add(w); i += T } }
                 ts.foreach(total.merge)
             }
             total
@@ -410,15 +415,15 @@ object BulkTrain {
         var step = 0L; var done = 0.0; val total = epochs.toDouble * poolsPerEpoch
         val rng = new java.util.Random(5L); val rnd = Array.tabulate(T)(t => new java.util.Random(77L + t))
         val warm = opt("--warmup").map(_.toDouble).getOrElse(500.0)      // steps to reach the full step size
-        def load(fs : Vector[File]) = { val bs = fs.map(f => (readChunk(f), shard(f))); (bs, bs.map(x => { val o = offsets(x._1); if (skip.isEmpty && only.isEmpty) o else o.filter(p => wanted(x._1.get(p + 4))) })) }
+        def load(fs : Vector[File]) = { val bs = fs.map(f => (readChunk(f), remaps(shard(f)))); (bs, bs.map(x => { val o = offsets(x._1); if (skip.isEmpty && only.isEmpty) o else o.filter(p => wanted(x._1.get(p + 4))) })) }
         val t0 = System.nanoTime()
         (1 to epochs).foreach { ep =>
             val order = new scala.util.Random(ep * 7919L).shuffle(train).grouped(PoolChunks).toVector
-            var next = pool.submit((() => load(order.head)) : Callable[(Vector[(ByteBuffer, String)], Vector[Array[Int]])])
+            var next = pool.submit((() => load(order.head)) : Callable[(Vector[(ByteBuffer, Array[Int])], Vector[Array[Int]])])
             val epT = new Tally
             order.indices.foreach { gi =>
                 val (bs, os) = next.get()
-                if (gi + 1 < order.size) { val g = order(gi + 1); next = pool.submit((() => load(g)) : Callable[(Vector[(ByteBuffer, String)], Vector[Array[Int]])]) }
+                if (gi + 1 < order.size) { val g = order(gi + 1); next = pool.submit((() => load(g)) : Callable[(Vector[(ByteBuffer, Array[Int])], Vector[Array[Int]])]) }
                 val n = os.map(_.length).sum
                 val ref = new Array[Long](n); var q = 0
                 os.indices.foreach(c => os(c).foreach { o => ref(q) = (c.toLong << 32) | o; q += 1 })
@@ -427,7 +432,7 @@ object BulkTrain {
                 var at = 0
                 while (at < n) {
                     val end = math.min(n, at + batch); val a0 = at
-                    par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t)(bs(c)._2); w.hideMe = hideP > 0 && rnd(t).nextFloat() < hideP; w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
+                    par { t => var r = a0 + t; while (r < end) { val c = (ref(r) >>> 32).toInt; val w = workers(t); w.remap = bs(c)._2; w.hideMe = hideP > 0 && rnd(t).nextFloat() < hideP; w.forward(bs(c)._1, ref(r).toInt); w.backward(); ts(t).add(w); r += T } }
                     step += 1
                     val frac = (done + at.toDouble / n) / total
                     val lr = lr0 * math.min(1.0, step / warm) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.Pi * frac)))
@@ -435,9 +440,9 @@ object BulkTrain {
                     val rate = (lr * c2 / c1).toFloat; val inv = 1f / (end - a0)
                     par { t =>
                         val lo = (P.toLong * t / T).toInt; val hi = (P.toLong * (t + 1) / T).toInt
-                        val g = workers(0)(shards.head).grad
-                        workers.indices.foreach { u => shards.foreach { s => val x = workers(u)(s).grad
-                            if (x ne g) { var p = lo; while (p < hi) { g(p) += x(p); p += 1 }; java.util.Arrays.fill(x, lo, hi, 0f) } } }
+                        val g = workers(0).grad
+                        workers.foreach { u => val x = u.grad
+                            if (x ne g) { var p = lo; while (p < hi) { g(p) += x(p); p += 1 }; java.util.Arrays.fill(x, lo, hi, 0f) } }
                         var p = lo
                         while (p < hi) {
                             val d = g(p) * inv
@@ -461,7 +466,7 @@ object BulkTrain {
                 val b = o + i * H; if ((0 until H).forall(j => m2(b + j) == 0f)) for (j <- 0 until H) net.w(b + j) = 0f } }
             val h = evaluate()
             println(s"epoch $ep  holdout ${h.line}\n          ${h.byFaction}\n          ${h.byKind}")
-            if (dirs.length > 1) dirs.foreach(d => println(s"          ${d.getName}: ${evaluate(d).line}"))
+            if (dirs.length > 1 && dirs.length < 9) dirs.foreach(d => println(s"          ${d.getName}: ${evaluate(d).line}"))
             Seq(s"$out-epoch$ep", out).foreach(d => Checkpoint.saveToDir(d, net.toPolicy, net.toValue, 0, 0.0, 0.0, tag))
         }
         println(f"finished in ${(System.nanoTime() - t0) / 6e10}%.1f min, saved $out")

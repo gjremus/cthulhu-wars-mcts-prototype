@@ -42,6 +42,8 @@ object ContextFeatures {
         val seats = game.setup.toArray[Faction]; val mySeat = seats.indexOf(me)
         var cur = base
         fs.indices.foreach { i => val id = Ids.indexOf(fs(i).short); if (id >= 0 && !(i == 0 && Unknown(fs(i).short))) a(cur + i * IdSlots + id) = 1.0 }
+        // Tcho-Tcho knows its own tribe (the last three spare id slots): Leng, Tsang, Sarkomand
+        if (me.short == "TT" && !Unknown("TT")) { val v = Seq("Leng", "Tsang", "Sarkomand").indexOf(FocusArena.variantOf(game, me)); if (v >= 0) a(cur + IdSlots - 3 + v) = 1.0 }
         cur += F * IdSlots
         fs.indices.foreach { i =>
             if (active(game, fs(i))) a(cur + i * 3) = 1.0

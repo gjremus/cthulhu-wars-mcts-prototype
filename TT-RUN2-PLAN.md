@@ -364,3 +364,8 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   AN (bot 85/14, full brain 72/9): never trained 3/1, after 10 games 55/10; label hidden half the time 0/0 and 40/5.
   A first tuning on the 10 games was too weak (the step size never got past its warm-up): GC 55/12 and 52/17, AN 2/0 and 5/0. Settings that work: 20 epochs, lr 0.0007,
   batch 64, warm-up 50 steps. Hiding the faction label does not clearly help, so it stays shown.
+- 2027-01-01, owner: keep `Ctx2` as it is for future factions. Read-only copy with build, tools and checksums in `~/cwo/brain-snapshots/all-bots-2026-12-31`; every faction is tuned
+  from a copy and keeps its own brain. Go for step 2 (train on the human Tcho-Tcho games, then 200 Leng games against full-strength bots). Step 3 (self-play) needs its own go.
+- 2027-01-01 00:38, all 38 human games with Tcho-Tcho packed on the 17 engines they were played on (`BulkPack --focus TT --partial`), with the tribe (Leng, Tsang, Sarkomand) now in
+  the context features. 4,541 decisions. Leng: 7 wins, 4 losses, 5 openings. Game 486 ended as a "win" with 5 spellbooks: not a win by the owner's rule, left out of training.
+- Held-out check (tuned without 2 Leng wins and 1 loss): the match with the human move rises from 51% to 58% (Leng wins only), 60% (Leng, wins three times), 60-61% (plus the other tribes' games).
