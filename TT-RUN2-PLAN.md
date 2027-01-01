@@ -383,3 +383,6 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   several Idolatry and Doomsday actions (the log line "overflowing: 0" is wrong after a saved vocabulary is loaded). Leng's own actions have their own slots, except any met later.
 - 2027-01-01, for the next engine port: Homebrew v2.753 (2eaf0f86, `solo/Battle.scala`) lets a Flying Polyp use Invisibility again in later Battles. The brain's engine (12557a8c) and every game made on it
   have the old limit, so Crawling Chaos is slightly weaker there. Not changed in the middle of step 3, so that rounds stay comparable.
+- 2027-01-01, step 3 round 1: 420 self-play games with 32 branches from `Leng-all15` (all 6 books 69%, wins 30%, 48,000 decisions; the search changed the move in 12% of them), retrained
+  6 epochs with the human games mixed in (`~/cwo/brain-tools/roundtrain.sh`). No search, the same 400 line-ups, all 6 books / wins: before 58 / 21; moves learned from all games
+  (`Leng-r1-both`) 64 / 30; moves learned from won games only 62 / 28. The first goes on to the 32-branch test. Snapshot `~/cwo/brain-snapshots/tt-leng-round1`.
