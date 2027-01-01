@@ -381,3 +381,5 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   folder teach only the value net. Round 1: 420 games with 32 branches from `Leng-all15`. Each round is tested without search on 400 line-ups and with 32 branches on 200, same as before.
 - To fix before Tsang and Sarkomand are trained: the 256 action-kind slots are full since the human games were added. The last 4 slots are shared by about 30 rare kinds, among them
   several Idolatry and Doomsday actions (the log line "overflowing: 0" is wrong after a saved vocabulary is loaded). Leng's own actions have their own slots, except any met later.
+- 2027-01-01, for the next engine port: Homebrew v2.753 (2eaf0f86, `solo/Battle.scala`) lets a Flying Polyp use Invisibility again in later Battles. The brain's engine (12557a8c) and every game made on it
+  have the old limit, so Crawling Chaos is slightly weaker there. Not changed in the middle of step 3, so that rounds stay comparable.
