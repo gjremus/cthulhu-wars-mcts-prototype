@@ -373,3 +373,5 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   all human games 4 epochs 42 / 17; all human games 15 epochs (`Leng-all15`) 59 / 28; Leng games only, 15 epochs 47 / 20. `Leng-all15` on 400 fresh games: 58 / 21, the number to use
   (the 28 was the best of three). Every win had all 6 books; no game had more books than requirements met. 180 logged games (`SeatLog.scala`) agree: 54 / 23.
   Still missing most often: 3 Elder Signs at once (38% of the 400 games). Snapshot: `~/cwo/brain-snapshots/tt-leng-2027-01-01`.
+- 2027-01-01, `Leng-all15` with a 32-branch search, 204 games: all 6 books 64%, wins 32% (65). The same 204 line-ups without search: 60% and 22% (44). About 2 chances in 100 that
+  a gap this size in wins is luck. About 140 s a game with 6 games running at once. 320 branches not tested. Step 3 waits for the owner's go.
