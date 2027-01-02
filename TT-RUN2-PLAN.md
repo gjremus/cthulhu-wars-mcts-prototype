@@ -399,4 +399,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   For neutral cards also: cost, dice and a by-hand table of what each card's power does (18 kinds of effect), how close each iGOO's spellbook is, and whether a move earns or approaches one.
   Faction powers are NOT described by hand: the brain sees which are in play and learns from games what they do. Results added by books chosen during a battle (e.g. Mummies' Curse) are not in the expected numbers.
   The new inputs have zero weights in Leng-r1-both, so it plays as before. Checked with `NeutralTest`: 3 Leng games and 6 Sarkomand games (3 and 4 players, against BB/SW/DGT) ran through; the 5-player run crashed in the engine (Cat from Venus capture with a single target), reported to the CWO session. Sarkomand training waits for that fix.
+- 2027-01-01, which snapshot starts Tsang best (untrained on Tsang self-play, no search, same 200 line-ups, seeds 511+), all 6 books / wins: all-bots brain 2 / 0; `tt-leng-2027-01-01` (human Tcho-Tcho games, all tribes) 44 / 12;
+  `tt-leng-round1` 55 / 14. Leng training carries over; each later Leng snapshot gets the same test. Results in `~/cwo/brain-tests/tsang/`.
+- 2027-01-01, Leng round 2 self-play, first 210 games from `Leng-r1-both` with 32 branches: all 6 books 73%, wins 38%, no errors. (Round 1's 420 games: 69 / 30.)
 - `CW_TT_TRIBE=Sarkomand` now always adds the owner's setup (for X players: X iGOOs of cost 2 or 4, plus X monsters or X Terrors). `Leng-r1-both`, which has never seen a neutral unit, plays it without errors.
