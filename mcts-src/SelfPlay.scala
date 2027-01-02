@@ -72,14 +72,14 @@ object SelfPlay {
         (if (seats.contains(OW) && seats.size == 4) List(Opener4P10Gates) else Nil) ++
         (if (seats.contains(OW)) List(OpenerCheapMutants) else Nil) ++
         (if (seats.contains(SL)) List(DemandTsathoggua) else Nil)
-    /** The owner's rule (2027-01-01): Sarkomand is never played without neutral units. 4 iGOOs that Doomsday can place (cost 2 or 4),
-     *  plus as many neutral monster cards, or as many Terror cards, as there are players (half of the games each, never mixed). */
+    /** The owner's rule (2027-01-01): Sarkomand is never played without neutral units. With X players:
+     *  X iGOOs that Doomsday can place (cost 2 or 4), plus X neutral monster cards or X Terror cards (half of the games each, never mixed). */
     def sarkomandOptions(players : Int, rng : scala.util.Random) : List[GameOption] = {
         val cards = GameOptions.all.toList.collect { case o : LoyaltyCardGameOption => o }
         val igoos = cards.filter(_.lc match { case c : IGOOLoyaltyCard => c.power == 2 || c.power == 4; case _ => false })
         val terrors = rng.nextBoolean()
         val units = cards.filter(_.lc match { case _ : NeutralTerrorLoyaltyCard => terrors; case _ : NeutralMonsterLoyaltyCard => !terrors; case _ => false })
-        List(IGOOs, if (terrors) NeutralTerrors else NeutralMonsters) ++ rng.shuffle(igoos).take(4) ++ rng.shuffle(units).take(players)
+        List(IGOOs, if (terrors) NeutralTerrors else NeutralMonsters) ++ rng.shuffle(igoos).take(players) ++ rng.shuffle(units).take(players)
     }
     private val defaultOpponents = List(GC, CC, BG, YS, SL, OW, AN, WW, FB)
     private val focusCounter = new java.util.concurrent.atomic.AtomicLong(0)

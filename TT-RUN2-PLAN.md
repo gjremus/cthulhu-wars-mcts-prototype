@@ -393,4 +393,4 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2027-01-01, wider description of the game (`NeutralFeatures.scala`, `CW_NEUTRALS=1`, settings in `~/cwo/brain-tools/env-neutral.sh`): neutral cards, their owners and units, iGOOs and their books, game options,
   the other maps, 192 more action-kind slots and spare room. State 1546 -> 2560, action 497 -> 921 inputs. It sits at the end of both vectors, so older brains load with zero weights there; in Earth games
   without neutral units every new input is zero (checked with `NeutralTest` at each decision of 12 Leng games). Leng stays on the old settings until it is done; Tsang starts on the new ones.
-- `CW_TT_TRIBE=Sarkomand` now always adds the owner's setup (4 iGOOs of cost 2 or 4, plus X monsters or X Terrors for X players). `Leng-r1-both`, which has never seen a neutral unit, plays it without errors.
+- `CW_TT_TRIBE=Sarkomand` now always adds the owner's setup (for X players: X iGOOs of cost 2 or 4, plus X monsters or X Terrors). `Leng-r1-both`, which has never seen a neutral unit, plays it without errors.

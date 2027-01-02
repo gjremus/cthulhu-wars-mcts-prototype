@@ -23,12 +23,12 @@ Day-to-day progress is in `TT-RUN2-PLAN.md`. This file is the order of work and 
 "Good enough" for now = the step 3 targets: 30% wins without search and 40% with 32 branches, in 4-player games against 3 full-strength bots (an even share is 25%).
 
 ### Stage 1, Sarkomand setup (owner)
-Every game has **4 iGOOs, plus either X neutral monster cards or X Terror cards, where X is the number of players** (never a mix), as many as possible relevant to its spellbooks. What the engine says is relevant:
+Every game has **X iGOOs, plus either X neutral monster cards or X Terror cards, where X is the number of players** (never a mix), as many as possible relevant to its spellbooks. What the engine says is relevant:
 - *Doomsday*: once a game, place an iGOO that costs 2 or 4 at your Gate for free. These qualify: Y'Golonac (2); Abhoth, Bloated Woman, Bokrug, Byatis, Father Dagon, Ghatanothoa,
   Hagarg Ryonis, Mother Hydra, Tulzscha, Yig (4). The 6- and 8-Power ones do not.
 - *Inerrant*: a Ritual gives 1 extra Elder Sign for each enemy-controlled Gate where you have any GOO, so an iGOO in play helps directly.
 - *Otherworld Alliances*: +1 Combat for each of your neutral monsters **and** Terrors, so both count. Cards with many units gain most (Ghast and Moonbeast have 4).
-- Setup per game: 4 iGOOs drawn from the 11 above; then all monsters or all Terrors (suggestion: half of the games each), the cards drawn at random, so the brain learns the spellbooks and not one setup.
+- Setup per game: X iGOOs drawn from the 11 above; then all monsters or all Terrors (suggestion: half of the games each), the cards drawn at random, so the brain learns the spellbooks and not one setup.
   The engine has 17 neutral monster cards and 8 Terrors.
 
 ## First check of each item (session, 2027-01-01)
