@@ -37,7 +37,7 @@ object NeutralFeatures {
         "Hound of Tindalos" -> (4, Set(4, 14)), "Brown Jenkin" -> (0, Set(0, 4)), "Elder Shoggoth" -> (2, Set(10, 12)), "Cat from Neptune" -> (1, Set(11, 15)),
         "Byatis" -> (4, Set(2, 14)), "Abhoth" -> (-1, Set(4, 13)), "Daoloth" -> (0, Set(6, 13)), "Nyogtha" -> (4, Set(4)), "Tulzscha" -> (1, Set(0, 1, 2, 15)), "Y'Golonac" -> (1, Set(10, 12)),
         "Azathoth" -> (-1, Set(0, 2)), "Cthugha" -> (-1, Set(0, 2)), "Mother Hydra" -> (-1, Set(5, 8)), "Yig" -> (2, Set(0, 1, 6)), "Father Dagon" -> (-1, Set(0, 8)), "Ghatanothoa" -> (-1, Set(8)),
-        "The Bloated Woman" -> (1, Set(2)), "Atlach-Nacha" -> (4, Set()), "Bokrug" -> (0, Set(3, 11)), "Gla'aki" -> (0, Set(0, 2)), "Hagarg Ryonis" -> (0, Set(2, 3, 6)), "Dire Yog-Sothoth" -> (-1, Set(4, 7)),
+        "The Bloated Woman" -> (1, Set(2)), "Atlach-Nacha" -> (4, Set()), "Bokrug" -> (1, Set(3, 11)), "Gla'aki" -> (0, Set(0, 2)), "Hagarg Ryonis" -> (0, Set(2, 3, 6)), "Dire Yog-Sothoth" -> (-1, Set(4, 7)),
         "Lavinia Whateley" -> (0, Set(0, 14)), "Wilbur Whateley" -> (0, Set(13, 15)), "Wizard Whateley" -> (0, Set(0, 5, 10)), "Junior Whateley" -> (4, Set(10)))
     private val TraitW = 28
 
