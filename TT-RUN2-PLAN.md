@@ -388,3 +388,5 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
 - 2027-01-01, step 3 round 1: 420 self-play games with 32 branches from `Leng-all15` (all 6 books 69%, wins 30%, 48,000 decisions; the search changed the move in 12% of them), retrained
   6 epochs with the human games mixed in (`~/cwo/brain-tools/roundtrain.sh`). No search, the same 400 line-ups, all 6 books / wins: before 58 / 21; moves learned from all games
   (`Leng-r1-both`) 64 / 30; moves learned from won games only 62 / 28. The first goes on to the 32-branch test. Snapshot `~/cwo/brain-snapshots/tt-leng-round1`.
+- 2027-01-01, `Leng-r1-both` with 32 branches, the same 204 line-ups, all 6 books / wins: 74 / 34 (70 wins). Before self-play: 64 / 32 (65 wins). The rise in all-6 is probably real (about 3-4
+  chances in 100 of luck), the one in wins is too small to tell. Without search it was clear (21 to 30%). Round 2 started from `Leng-r1-both`: 420 games, seeds 3001 and up.
