@@ -78,10 +78,14 @@ object ActionEffects {
         n.startsWith("Roll") || n.startsWith("Draw")
     }
 
+    /** the copy of the game after the last action written on this thread (null if it failed); read right away by NeutralFeatures */
+    val lastAfter = new ThreadLocal[Game]()
+
     /** Write the effect block for `action` (seen by `me` in `game`) into `out` at `base`. */
     def write(game : Game, me : Faction, action : Action, out : Array[Double], base : Int) : Unit = {
         if (!enabled) return
         val t0 = System.nanoTime()
+        lastAfter.set(null)
         val fs = game.setup.toList
         val before = fs.map(f => f -> snap(game, f)).toMap
         var failed = false
@@ -108,6 +112,7 @@ object ActionEffects {
                 next = c
                 battleOn = cg.battle.isDefined
                 after = fs.map(f => f -> snap(cg, f)).toMap
+                lastAfter.set(cg)
             } }
         } catch { case _ : Throwable => failed = true }
 
