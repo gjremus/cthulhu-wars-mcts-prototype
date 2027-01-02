@@ -3,6 +3,8 @@
 Agreed 2026-12-26/27. Each session working on the TT brain reads this first, follows it, and
 updates the **Progress log** at the bottom. If the plan has to change, say so to the owner first.
 
+**Order of work after Leng, Sarkomand's fixed setup, and the long-term goals: `BRAIN-ROADMAP.md`.**
+
 ## Goal
 A TT (Leng) brain that **gets all 6 spellbooks and wins more than 10% of games against the tuned bots**
 (4 players, Leng vs 3 tuned-bot factions). Learned, not hand-tuned: no hard-coded rules in the
