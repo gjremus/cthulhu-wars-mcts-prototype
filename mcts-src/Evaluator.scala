@@ -162,7 +162,8 @@ object Features {
         4 +                              // 7. turn context
         5 +                              // 7b. phase one-hot (setup/action/gather/firstPlayer/doom)
         1 +                              // 8. bias
-        ContextFeatures.stateWidth       // 9. context (CW_CONTEXT=1; 0 otherwise)
+        ContextFeatures.stateWidth +     // 9. context (CW_CONTEXT=1; 0 otherwise)
+        NeutralFeatures.stateWidth       // 10. neutral units (CW_NEUTRALS=1; 0 otherwise)
     }
 
     /** Build the rich feature vector for `me` in the current `game` state. */
@@ -325,6 +326,7 @@ object Features {
 
         // --- 9. context -----------------------------------------------------------
         ContextFeatures.writeState(game, me, a, cur)
+        NeutralFeatures.writeState(game, me, a, cur + ContextFeatures.stateWidth)
         a
     }
 

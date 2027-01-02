@@ -233,6 +233,11 @@ object Checkpoint {
         else { val pw = new PrintWriter(f); try { pw.println(s"LAYER2 ${m.hidden} ${m.hidden2}"); writeDoubles(pw, m.w3); writeDoubles(pw, m.b3) } finally pw.close() }
     }
 
+    // a checkpoint saved before CW_NEUTRALS lacks the blocks at the end: they start at weight zero
+    private def fits(saved : Int, now : Int, block : Int) : Boolean = saved == now || saved + block == now
+    private def pad(w : Array[Double], hidden : Int, saved : Int, now : Int) : Array[Double] =
+        if (saved == now) w else { val o = new Array[Double](hidden * now); for (j <- 0 until hidden) System.arraycopy(w, j * saved, o, j * now, saved); o }
+
     def loadPolicy(dinS : Int, dinA : Int, hidden : Int) : Option[PolicyModel] = {
         val f2 = new File(policyFile.getParentFile, "best.policy2")
         if (f2.exists) {
@@ -240,9 +245,10 @@ object Checkpoint {
             val src = Source.fromFile(f2); val h2 = try src.getLines().next().trim.split("\\s+")(2).toInt finally src.close()
             val l2 = bodyDoubles(f2, 1); val ls = Source.fromFile(policyFile).getLines().take(3).toArray
             val hdr = ls(1).trim.split("\\s+").map(_.toInt); val ws = bodyDoubles(policyFile, 3)
-            if (hdr(0) != dinS || hdr(1) != dinA || hdr(2) != hidden || ws.length != hidden * (dinS + dinA + 1) + h2) return None
-            val o1 = hidden * dinS; val o2 = o1 + hidden * dinA; val o3 = o2 + hidden
-            return Some(new PolicyModel(dinS, dinA, hidden, ws.slice(0, o1), ws.slice(o1, o2), ws.slice(o2, o3), ws.slice(o3, o3 + h2), ls(2).trim.toDouble,
+            val (s0, a0) = (hdr(0), hdr(1))
+            if (!fits(s0, dinS, NeutralFeatures.stateWidth) || !fits(a0, dinA, NeutralFeatures.actionWidth) || hdr(2) != hidden || ws.length != hidden * (s0 + a0 + 1) + h2) return None
+            val o1 = hidden * s0; val o2 = o1 + hidden * a0; val o3 = o2 + hidden
+            return Some(new PolicyModel(dinS, dinA, hidden, pad(ws.slice(0, o1), hidden, s0, dinS), pad(ws.slice(o1, o2), hidden, a0, dinA), ws.slice(o2, o3), ws.slice(o3, o3 + h2), ls(2).trim.toDouble,
                                         h2, l2.slice(0, hidden * h2), l2.slice(hidden * h2, hidden * h2 + h2)))
         }
         if (!policyFile.exists) return None
@@ -302,7 +308,9 @@ object Checkpoint {
         val b1 = ws.slice(o, o + hidden); o += hidden
         val w2 = ws.slice(o, o + hidden)
         val curC = curCaps
-        if (savedCaps == curC && oldDin == din)
+        if (savedCaps == curC && oldDin != din && fits(oldDin, din, NeutralFeatures.stateWidth))
+            Some(new MLPModel(din, hidden, pad(w1, hidden, oldDin, din), b1, w2, b2))
+        else if (savedCaps == curC && oldDin == din)
             Some(new MLPModel(din, hidden, w1, b1, w2, b2))                   // exact — raw load
         else if (isSuperset(savedCaps, curC)) {                              // migrate (warm-start)
             val sMap = EncodingLayout.stateMap(savedCaps._1, savedCaps._2, savedCaps._3, curC._1, curC._2, curC._3)

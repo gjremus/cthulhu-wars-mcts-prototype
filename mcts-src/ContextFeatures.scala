@@ -21,7 +21,7 @@ object ContextFeatures {
     /** CW_UNKNOWN_FACTIONS=GC,..: play these without telling the brain which faction it is (transfer tests). */
     private val Unknown : Set[String] = sys.env.get("CW_UNKNOWN_FACTIONS").map(_.split(",").map(_.trim).toSet).getOrElse(Set())
     /** Where "which faction am I" sits in the state vector: [lo, hi). */
-    def myIdRange : (Int, Int) = { val lo = Features.dim - stateWidth; if (enabled) (lo, lo + IdSlots) else (0, 0) }
+    def myIdRange : (Int, Int) = { val lo = Features.dim - NeutralFeatures.stateWidth - stateWidth; if (enabled) (lo, lo + IdSlots) else (0, 0) }
     private[cws] val IdSlots = 20                       // spare slots for later factions
     private val Maps = Array("earth33", "earth35", "earth53", "earth55")
     private def F = Features.numFactions

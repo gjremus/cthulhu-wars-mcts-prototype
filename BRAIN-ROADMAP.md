@@ -61,7 +61,8 @@ Suggestions:
 1. **Choosing well who gets a forced gift needs no new feature.** The brains already make those choices and can learn them now.
 2. **Make offers structured, not free text:** who, what (Doom, Power, no attack in an Area, no capture, leave a Gate), in return for what, until when. Then the game can show them, a brain can read them, and
    the log can mark each one kept or broken.
-3. **Record first, teach later.** Put offers into the game for humans as soon as it suits; each recorded one is training data that cannot be made up afterwards.
+3. **Record first, teach later (owner agrees, 2027-01-01): he designs the negotiation tracking first**, so that human games using it exist before any brain learns from them. The CWO session builds it.
+   To decide: what can be offered (Doom, Power, truces, trades), how long an offer lasts, how the game marks it kept or broken. No hurry: the brains use it after stages 1-4. Each recorded one is training data that cannot be made up afterwards.
 4. **First version for brains:** accept an offer if the brain's own win estimate is higher with it than without, and weigh it by how often that player has kept their word in this game.
 5. **Main risks:** brains that only bargain with each other can settle into deals no human would accept, or help each other win. Test negotiating tables with humans, and always keep a "no deals" setting.
 6. The brain's search looks at its own next moves and is weak at long promises, so this comes after stages 1-4. The recording can come much earlier.

@@ -390,3 +390,7 @@ engine, so the two engine copies don't drift apart (that means a game deploy).
   (`Leng-r1-both`) 64 / 30; moves learned from won games only 62 / 28. The first goes on to the 32-branch test. Snapshot `~/cwo/brain-snapshots/tt-leng-round1`.
 - 2027-01-01, `Leng-r1-both` with 32 branches, the same 204 line-ups, all 6 books / wins: 74 / 34 (70 wins). Before self-play: 64 / 32 (65 wins). The rise in all-6 is probably real (about 3-4
   chances in 100 of luck), the one in wins is too small to tell. Without search it was clear (21 to 30%). Round 2 started from `Leng-r1-both`: 420 games, seeds 3001 and up.
+- 2027-01-01, wider description of the game (`NeutralFeatures.scala`, `CW_NEUTRALS=1`, settings in `~/cwo/brain-tools/env-neutral.sh`): neutral cards, their owners and units, iGOOs and their books, game options,
+  the other maps, 192 more action-kind slots and spare room. State 1546 -> 2560, action 497 -> 921 inputs. It sits at the end of both vectors, so older brains load with zero weights there; in Earth games
+  without neutral units every new input is zero (checked with `NeutralTest` at each decision of 12 Leng games). Leng stays on the old settings until it is done; Tsang starts on the new ones.
+- `CW_TT_TRIBE=Sarkomand` now always adds the owner's setup (4 iGOOs of cost 2 or 4, plus X monsters or X Terrors for X players). `Leng-r1-both`, which has never seen a neutral unit, plays it without errors.

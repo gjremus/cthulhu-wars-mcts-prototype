@@ -41,14 +41,18 @@ object ActionFeatures {
     // TT games alone use ~93 action kinds, so at 64 a third of them share 4 hashed
     // slots. Checkpoint.loadPolicy migrates 64-slot weights into a wider layout.
     private val KIND = sys.env.get("CW_KIND_SLOTS").map(_.trim.toInt).filter(_ >= 64).getOrElse(64)
+    private val KindMore = NeutralFeatures.KindExtra
+    private def extraAt : Int = dim - NeutralFeatures.actionWidth
     private val kindMap   = new ConcurrentHashMap[String, Integer]()
     private val kindNext  = new AtomicInteger(0)
     private def kindSlot(name : String) : Int = {
         val existing = kindMap.get(name)
         if (existing != null) existing.intValue
         else {
-            val n = kindNext.getAndIncrement()
-            if (n >= KIND) { // vocab full: deterministic hash into the last slot band
+            val n0 = kindNext.getAndIncrement()
+            // CW_NEUTRALS: kinds that do not fit in the first KIND - 4 slots get their own at the end of the vector
+            val n = if (KindMore > 0 && n0 >= KIND - 4 && n0 < KIND - 4 + KindMore) n0 - (KIND - 4) + extraAt else if (n0 >= KIND - 4 && KindMore > 0) KIND else n0
+            if (n == KIND || (n > KIND && KindMore == 0)) { // vocab full: deterministic hash into the last slot band
                 val h = (math.abs(name.hashCode) % 4) + (KIND - 4)
                 kindMap.putIfAbsent(name, Integer.valueOf(h))
                 kindMap.get(name).intValue
@@ -70,6 +74,9 @@ object ActionFeatures {
     }
     def vocabSize : Int = kindMap.size
     val KindSlots : Int = KIND
+    /** a slot that one kind has for itself (not one of the 4 shared ones) */
+    def ownSlot(v : Int) : Boolean = v < KIND - 4 || (KindMore > 0 && v >= extraAt)
+    def isKind(i : Int) : Boolean = i < KIND || (KindMore > 0 && i >= extraAt && i < extraAt + KindMore)
     def slotFor(name : String) : Int = kindSlot(name)
     def vocabOverflow : Int = math.max(0, kindNext.get - (KIND - 4))
     // JVM-ONLY-BEGIN (brain-browser strips these blocks)
@@ -94,12 +101,18 @@ object ActionFeatures {
             if (i > 0) {
                 val v = l.substring(0, i).toInt
                 // kinds that were in the saved hashed-overflow band get a fresh slot when widening
-                if (savedK == KIND || v < savedK - 4) kindMap.put(l.substring(i + 1), Integer.valueOf(v))
+                if ((savedK == KIND && (KindMore == 0 || v < KIND - 4 || v >= extraAt)) || v < savedK - 4) kindMap.put(l.substring(i + 1), Integer.valueOf(v))
             }
         }
         // next fresh slot = after the highest non-overflow slot in use
         val used = vocab.map(_._2).filter(_ < KIND - 4)
         kindNext.set(if (used.isEmpty) 0 else math.max(kindNext.get, used.max + 1))
+        if (KindMore > 0) {
+            val more = vocab.map(_._2).filter(_ >= extraAt)
+            if (more.nonEmpty) kindNext.set(KIND - 4 + more.max - extraAt + 1)
+            // kinds that shared the last 4 slots get their own (their old weights were a mix of several kinds)
+            lines.drop(1).foreach { l => val i = l.indexOf('\t'); if (i > 0 && !kindMap.containsKey(l.substring(i + 1))) kindSlot(l.substring(i + 1)) }
+        }
         lines.size - 1
     }
 
@@ -137,10 +150,11 @@ object ActionFeatures {
         FLAGS +                                       // 9. menu flags
         1 +                                           // 10. bias
         ActionEffects.width +                         // 11. effect block (CW_EFFECTS=1; 0 otherwise)
-        ContextFeatures.actionWidth                   // 12. context (CW_CONTEXT=1; 0 otherwise)
+        ContextFeatures.actionWidth +                 // 12. context (CW_CONTEXT=1; 0 otherwise)
+        NeutralFeatures.actionWidth                   // 13. neutral units and extra kinds (CW_NEUTRALS=1; 0 otherwise)
     }
 
-    private def biasIndex : Int = dim - ContextFeatures.actionWidth - ActionEffects.width - 1
+    private def biasIndex : Int = dim - NeutralFeatures.actionWidth - ContextFeatures.actionWidth - ActionEffects.width - 1
 
     /** Encode one candidate `action`, seen by `me` in `game`, into a dim-length vector.
      *  `me` is the deciding faction (relative seat 0); faction args are placed relative
@@ -237,6 +251,7 @@ object ActionFeatures {
         // --- 11. effects: what the action changes (ActionEffects) --------------------
         ActionEffects.write(game, me, action, a, biasIndex + 1)
         ContextFeatures.writeAction(game, me, action, a, biasIndex + 1 + ActionEffects.width)
+        NeutralFeatures.writeAction(game, me, action, a, extraAt)
         a
     }
 }

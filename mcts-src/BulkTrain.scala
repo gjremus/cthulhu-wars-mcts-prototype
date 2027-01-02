@@ -224,7 +224,7 @@ final class BulkNet(val S : Int, val A : Int, val H : Int, seed : Long, val H2 :
         private var act = new Array[Float](1024 * H); private var act2 = new Array[Float](1024 * HO); private val tmp2 = new Array[Float](HO); private var z = new Array[Float](1024); private var pr = new Array[Double](1024)
         private val sp = new Array[Float](H); private val va = new Array[Float](H); private val tmp = new Array[Float](H); private val acc = new Array[Float](H)
         /** action kind (slot) of the recorded move */
-        def chosenKind : Int = { var i = start(chosen); while (i < start(chosen + 1)) { if (idx(i) < ActionFeatures.KindSlots) return idx(i); i += 1 }; 0 }
+        def chosenKind : Int = { var i = start(chosen); while (i < start(chosen + 1)) { if (ActionFeatures.isKind(idx(i))) return idx(i); i += 1 }; 0 }
         /** leave out "which faction am I" for this record */
         var hideMe = false
         /** train only the value net on this record */
@@ -345,7 +345,7 @@ object BulkTrain {
     final class Tally {
         val n = new Array[Long](16); val top = new Array[Long](16); val nll = new Array[Double](16)
         var vn = 0L; var vl = 0.0; var chance = 0.0
-        val kn = new Array[Long](ActionFeatures.KindSlots); val kt = new Array[Long](ActionFeatures.KindSlots)
+        val kn = new Array[Long](ActionFeatures.dim); val kt = new Array[Long](ActionFeatures.dim)
         def add(w : BulkNet#Worker) : Unit = {
             if (w.chosen >= 0 && w.K > 1) { n(w.fac) += 1; if (w.top1) top(w.fac) += 1; val k = w.chosenKind; kn(k) += 1; if (w.top1) kt(k) += 1; nll(w.fac) += w.loss; chance += 1.0 / w.K }
             if (w.label >= 0) { vn += 1; vl += w.vloss }
@@ -370,7 +370,9 @@ object BulkTrain {
         val files = (dirs.toVector ++ evalDirs).flatMap(_.listFiles.toVector.sortBy(_.getName))
         files.filter(_.getName.startsWith("dims-")).foreach { f =>
             val l = scala.io.Source.fromFile(f).mkString.trim
-            if (l != s"$S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}") sys.error(s"$f: $l does not match this JVM ($S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}): check CW_KIND_SLOTS / CW_EFFECTS")
+            // data packed before CW_NEUTRALS has the same layout without the blocks at the end, which are zero in games without neutral units
+            val before = s"${S - NeutralFeatures.stateWidth} ${A - NeutralFeatures.actionWidth} ${ActionFeatures.KindSlots} ${ActionEffects.width}"
+            if (l != s"$S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}" && l != before) sys.error(s"$f: $l does not match this JVM ($S $A ${ActionFeatures.KindSlots} ${ActionEffects.width}): check CW_KIND_SLOTS / CW_EFFECTS")
         }
         // transfer tests: --skip-factions leaves out every decision of these factions, --hide-id P hides "which
         // faction am I" in a share P of the training decisions; skipped factions are evaluated with it hidden.
@@ -388,7 +390,7 @@ object BulkTrain {
         val KS = ActionFeatures.KindSlots
         val remaps : Map[String, Array[Int]] = files.filter(_.getName.startsWith("kinds-")).map { f =>
             val m = Array.tabulate(A)(i => i)
-            scala.io.Source.fromFile(f).getLines().drop(1).foreach { l => val Array(v, k) = l.split("\t", 2); if (v.toInt < KS - 4) m(v.toInt) = ActionFeatures.slotFor(k) }
+            scala.io.Source.fromFile(f).getLines().drop(1).foreach { l => val Array(v, k) = l.split("\t", 2); if (ActionFeatures.ownSlot(v.toInt)) m(v.toInt) = ActionFeatures.slotFor(k) }
             (f.getParent + "#" + f.getName.drop(6).take(2)) -> m
         }.toMap
         // --value-only DIR,..: these training dirs teach the value net only, not the moves
